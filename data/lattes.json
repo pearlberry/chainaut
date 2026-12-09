@@ -21,6 +21,39 @@
       "lng": -93.1979257,
       "mapsUrl": "https://google.com/maps/place/Tact+Coffee/@44.9463031,-93.1880093,15z/data=!4m6!3m5!1s0x52b32d894f1d8b19:0x4a410011e60296b4!8m2!3d44.9653732!4d-93.1979257!16s%2Fg%2F11mz4qjl1p?entry=ttu&g_ep=EgoyMDI2MTIwNi4wIKXMDSoASAFQAw%3D%3D",
       "wantNote": "reddit recommended, chai made in-house"
+    },
+    {
+      "id": "p_mxgj466mzpgq",
+      "addedOn": "2026-12-09",
+      "visits": [
+        {
+          "id": "v_mxgjchbw7pf2",
+          "date": "2026-12-09",
+          "drink": "the selby",
+          "price": 7,
+          "milk": "Oat",
+          "temperature": "just_right",
+          "spice": "mild",
+          "sweetness": "high",
+          "flavor": 3,
+          "flair": {
+            "effect": "neutral",
+            "note": "burnt sugar"
+          },
+          "tags": [
+            "ginger",
+            "vanilla"
+          ],
+          "seasonal": false,
+          "notes": "made with gray duck burnt sugar and ginger chai + splash of vanilla syrup. this is one of the sweeter chais i've tasted, with the burnt sugar really coming through. i am addicted to sugar and thus really enjoy this drink, although it almost doesn't register as a chai. it is not spice-forward at all. i probably wouldn't like this if i was less sugar-pilled."
+        }
+      ],
+      "name": "yellowbird coffee bar",
+      "address": "1168 Selby Avenue, Saint Paul, Minnesota 55104",
+      "lat": 44.9465089,
+      "lng": -93.1496323,
+      "mapsUrl": "https://www.google.com/maps/place/yellowbird+coffee+bar/@44.9465127,-93.1522072,17z/data=!3m1!4b1!4m6!3m5!1s0x87f62a6fc5d95a63:0x64acba2e581e41a4!8m2!3d44.9465089!4d-93.1496323!16s%2Fg%2F11h4tpx8yf?entry=ttu&g_ep=EgoyMDI2MTIwNi4wIKXMDSoASAFQAw%3D%3D",
+      "wantNote": ""
     }
   ]
 }
