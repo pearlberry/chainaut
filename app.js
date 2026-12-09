@@ -20,6 +20,7 @@
   let map = null, markers = null;
   const filters = { show: 'all', q: '', sort: 'score', min: 0, seasonal: false, tags: new Set() };
   let settings = loadSettings();
+  let origin = (() => { try { return JSON.parse(localStorage.getItem('chainaut.origin')); } catch { return null; } })();
 
   // ---------- Helpers ----------
   const $ = (s, el = document) => el.querySelector(s);
@@ -254,13 +255,27 @@
     return true;
   }
 
+  // Distance in miles between two lat/lng points.
+  function miles(a, b) {
+    const R = 3958.8, rad = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  const distTo = (p) => (origin && p.lat != null ? miles(origin, p) : null);
+  const fmtMiles = (m) => (m < 0.1 ? 'right here' : `${m < 10 ? m.toFixed(1) : Math.round(m)} mi away`);
+  const sortKey = () => (view === 'want' && ['score', 'recent', 'price'].includes(filters.sort) ? 'added_desc' : filters.sort);
+
   function sorted(list) {
     const by = {
+      added_desc: (a, b) => (b.addedOn || '').localeCompare(a.addedOn || '') || a.name.localeCompare(b.name),
+      added_asc: (a, b) => (a.addedOn || '').localeCompare(b.addedOn || '') || a.name.localeCompare(b.name),
+      distance: (a, b) => (distTo(a) ?? 1e9) - (distTo(b) ?? 1e9),
       score: (a, b) => (placeScore(b) ?? -1) - (placeScore(a) ?? -1),
       recent: (a, b) => ((latestVisit(b)?.date || b.addedOn || '')).localeCompare(latestVisit(a)?.date || a.addedOn || ''),
       name: (a, b) => a.name.localeCompare(b.name),
       price: (a, b) => (minPrice(a) ?? 1e9) - (minPrice(b) ?? 1e9),
-    }[filters.sort];
+    }[sortKey()];
     return [...list].sort(by);
   }
   const minPrice = (p) => { const ps = (p.visits || []).map((v) => v.price).filter((x) => x != null && x !== ''); return ps.length ? Math.min(...ps) : null; };
@@ -274,8 +289,16 @@
     $('#btn-settings').textContent = isOwner() ? '⚙︎ Editing' : '⚙︎';
 
     // filter UI only matters for the tried/map views
-    const showFilters = view !== 'want';
-    $('#f-sort').parentElement.hidden = !showFilters;
+    // Score, flavor and seasonal filters only make sense for tried places.
+    const triedOnly = view === 'want';
+    $('#f-min').hidden = triedOnly;
+    $('#f-tags-wrap').hidden = triedOnly;
+    $('#f-seasonal-wrap').hidden = triedOnly;
+    $$('#f-sort [data-tried]').forEach((o) => { o.hidden = triedOnly; o.disabled = triedOnly; });
+    $('#f-sort').value = sortKey();
+    $('#origin-row').hidden = view === 'map' || sortKey() !== 'distance';
+    if (origin && !$('#origin').value) $('#origin').value = origin.label || '';
+    $('#origin-hint').textContent = origin ? '' : 'set a starting point to sort by distance';
     renderTagFilter();
 
     $('#f-show').hidden = view !== 'map';
@@ -359,9 +382,9 @@
         </div>
         ${p.address ? `<div class="addr">${esc(p.address)}</div>` : ''}
         ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''}</div>
-              <div class="dates">visited ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''} · added ${fmtDate(p.addedOn)}</div>
+              <div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}visited ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''} · added ${fmtDate(p.addedOn)}</div>
               <div class="badges">${visitBadges(v)}</div>`
-            : `${p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}<div class="dates">added ${fmtDate(p.addedOn)}</div>`}
+            : `${p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}<div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}added ${fmtDate(p.addedOn)}</div>`}
         </div>
       </article>`;
     }).join('');
@@ -777,6 +800,37 @@
   $('#f-search').addEventListener('input', (e) => { filters.q = e.target.value; render(); });
   $('#f-show').addEventListener('change', (e) => { filters.show = e.target.value; render(); });
   $('#f-sort').addEventListener('change', (e) => { filters.sort = e.target.value; render(); });
+  const setOrigin = (o) => {
+    origin = o;
+    localStorage.setItem('chainaut.origin', JSON.stringify(o));
+    $('#origin').value = o.label;
+    render();
+  };
+  const lookupOrigin = async () => {
+    const q = $('#origin').value.trim();
+    if (!q) return;
+    $('#origin-hint').textContent = 'looking it up…';
+    try {
+      // Look near your saved places first so "uptown" or "lake st" finds the local one.
+      const anchor = data.places.find((x) => x.lat != null);
+      let res = anchor ? await geocode(q, { lat: anchor.lat, lng: anchor.lng }) : [];
+      if (!res.length) res = await geocode(q);
+      if (!res.length) { $('#origin-hint').textContent = 'couldn’t find that, try adding the city'; return; }
+      setOrigin({ label: q, lat: res[0].lat, lng: res[0].lng });
+      toast('sorting by distance from ' + q);
+    } catch { $('#origin-hint').textContent = 'lookup failed, try again'; }
+  };
+  $('#origin-go').addEventListener('click', lookupOrigin);
+  $('#origin').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookupOrigin(); } });
+  $('#origin-me').addEventListener('click', () => {
+    if (!navigator.geolocation) { toast('location isn’t available in this browser'); return; }
+    $('#origin-hint').textContent = 'finding you…';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setOrigin({ label: 'my location', lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => { $('#origin-hint').textContent = 'couldn’t get your location, type an address instead'; },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  });
   $('#f-min').addEventListener('change', (e) => { filters.min = +e.target.value; render(); });
   $('#f-seasonal').addEventListener('change', (e) => { filters.seasonal = e.target.checked; render(); });
   $('#f-tags').addEventListener('change', (e) => {
