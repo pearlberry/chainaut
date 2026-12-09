@@ -239,9 +239,25 @@
     return [...set];
   }
 
+  // Split the search box into flavor:xxx tags and plain words.
+  // Multi-word tags can be written flavor:"burnt sugar" or flavor:burnt-sugar.
+  function parseSearch(raw) {
+    const flavors = [];
+    const rest = raw.toLowerCase().replace(/\b(?:flavor|tag):(?:"([^"]*)"?|(\S*))/g, (_, quoted, bare) => {
+      const t = (quoted ?? bare ?? '').replace(/[-_]/g, ' ').trim();
+      if (t) flavors.push(t);
+      return ' ';
+    });
+    return { flavors, text: rest.replace(/\s+/g, ' ').trim() };
+  }
+
   function matches(p) {
-    const q = filters.q.trim().toLowerCase();
+    const { flavors, text: q } = parseSearch(filters.q);
     const visits = p.visits || [];
+    if (flavors.length) {
+      const tags = visits.flatMap((v) => (v.tags || []).map((t) => t.toLowerCase()));
+      if (!flavors.every((f) => tags.some((t) => t.includes(f)))) return false;
+    }
     if (q) {
       const hay = [p.name, p.address, p.wantNote, ...visits.flatMap((v) => [v.drink, v.notes, ...(v.tags || [])])].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
@@ -250,7 +266,6 @@
     if (view === 'tried' || (view === 'map' && visits.length)) {
       if (filters.min && (placeScore(p) ?? 0) < filters.min) return false;
       if (filters.seasonal && !visits.some((v) => v.seasonal)) return false;
-      if (filters.tags.size && !visits.some((v) => (v.tags || []).some((t) => filters.tags.has(t.toLowerCase())))) return false;
     }
     return true;
   }
@@ -292,14 +307,12 @@
     // Score, flavor and seasonal filters only make sense for tried places.
     const triedOnly = view === 'want';
     $('#f-min').hidden = triedOnly;
-    $('#f-tags-wrap').hidden = triedOnly;
     $('#f-seasonal-wrap').hidden = triedOnly;
     $$('#f-sort [data-tried]').forEach((o) => { o.hidden = triedOnly; o.disabled = triedOnly; });
     $('#f-sort').value = sortKey();
     $('#origin-row').hidden = view === 'map' || sortKey() !== 'distance';
     if (origin && !$('#origin').value) $('#origin').value = origin.label || '';
     $('#origin-hint').textContent = !origin ? 'set a starting point to sort by distance' : origin.found ? `📍 measuring from ${origin.found}` : '';
-    renderTagFilter();
 
     $('#f-show').hidden = view !== 'map';
     $('#f-sort').hidden = view === 'map';
@@ -318,16 +331,6 @@
       : '<strong>Nothing in this orbit.</strong><br>Try loosening the filters.';
 
     if (view === 'map') renderMap(list); else renderList(list);
-  }
-
-  function renderTagFilter() {
-    const tags = allTags();
-    const sel = tags.filter((t) => filters.tags.has(t));
-    $('#f-tags-label').textContent = !sel.length ? 'All flavors'
-      : sel.length <= 2 ? sel.map(titleCase).join(', ') : `${sel.length} flavors`;
-    $('#f-tags').innerHTML = tags.map((t) =>
-      `<label><input type="checkbox" data-tag="${esc(t)}" ${filters.tags.has(t) ? 'checked' : ''}> ${esc(titleCase(t))}</label>`).join('')
-      + (sel.length ? '<button type="button" class="clear" data-clear>Clear flavors</button>' : '');
   }
 
   function visitBadges(v) {
@@ -797,7 +800,62 @@
     $$('.tab').forEach((x) => x.classList.toggle('active', x === t));
     render();
   }));
-  $('#f-search').addEventListener('input', (e) => { filters.q = e.target.value; render(); });
+  // ---------- Search with flavor: autosuggest ----------
+  const search = $('#f-search'), sug = $('#suggest');
+  let sugItems = [], sugIndex = -1;
+  // The word the cursor is in, and where it starts.
+  function currentToken() {
+    const pos = search.selectionStart ?? search.value.length;
+    const before = search.value.slice(0, pos);
+    const m = before.match(/(?:flavor|tag):"[^"]*$|\S*$/i);
+    return { word: m[0], start: pos - m[0].length, end: pos };
+  }
+  function showSuggestions() {
+    const w = currentToken().word.toLowerCase();
+    const tags = allTags().sort();
+    const fmt = (t) => 'flavor:' + (t.includes(' ') ? `"${t}"` : t);
+    let items = [];
+    if (/^(flavor|tag):/.test(w)) {
+      const part = w.replace(/^(flavor|tag):"?/, '').replace(/[-_]/g, ' ');
+      items = tags.filter((t) => t.includes(part)).map(fmt);
+    } else if (w.length >= 2 && 'flavor:'.startsWith(w)) {
+      items = tags.map(fmt);
+    } else if (w.length >= 2) {
+      items = tags.filter((t) => t.startsWith(w)).map(fmt);
+    }
+    sugItems = items.slice(0, 8);
+    sugIndex = sugItems.length ? 0 : -1;
+    sug.innerHTML = sugItems.map((s, i) => `<button type="button" role="option" class="${i === sugIndex ? 'on' : ''}" data-i="${i}">${esc(s)}</button>`).join('');
+    sug.hidden = !sugItems.length;
+    search.setAttribute('aria-expanded', String(!sug.hidden));
+  }
+  function hideSuggestions() { sug.hidden = true; sugItems = []; sugIndex = -1; search.setAttribute('aria-expanded', 'false'); }
+  function applySuggestion(i) {
+    const { start, end } = currentToken();
+    const v = search.value;
+    const ins = sugItems[i] + ' ';
+    search.value = v.slice(0, start) + ins + v.slice(end).replace(/^\S*\s?/, '');
+    const caret = start + ins.length;
+    search.setSelectionRange(caret, caret);
+    hideSuggestions();
+    filters.q = search.value; render();
+    search.focus();
+  }
+  search.addEventListener('input', () => { filters.q = search.value; render(); showSuggestions(); });
+  search.addEventListener('focus', showSuggestions);
+  search.addEventListener('keydown', (e) => {
+    if (sug.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      sugIndex = (sugIndex + (e.key === 'ArrowDown' ? 1 : -1) + sugItems.length) % sugItems.length;
+      $$('button', sug).forEach((b, i) => b.classList.toggle('on', i === sugIndex));
+    } else if ((e.key === 'Enter' || e.key === 'Tab') && sugIndex >= 0) {
+      e.preventDefault(); applySuggestion(sugIndex);
+    } else if (e.key === 'Escape') hideSuggestions();
+  });
+  sug.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the box
+  sug.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applySuggestion(+b.dataset.i); });
+  search.addEventListener('blur', () => setTimeout(hideSuggestions, 100));
   $('#f-show').addEventListener('change', (e) => { filters.show = e.target.value; render(); });
   $('#f-sort').addEventListener('change', (e) => { filters.sort = e.target.value; render(); });
   const setOrigin = (o) => {
@@ -833,20 +891,6 @@
   });
   $('#f-min').addEventListener('change', (e) => { filters.min = +e.target.value; render(); });
   $('#f-seasonal').addEventListener('change', (e) => { filters.seasonal = e.target.checked; render(); });
-  $('#f-tags').addEventListener('change', (e) => {
-    const t = e.target.dataset.tag; if (!t) return;
-    e.target.checked ? filters.tags.add(t) : filters.tags.delete(t);
-    render();
-  });
-  $('#f-tags').addEventListener('click', (e) => {
-    if (!e.target.closest('[data-clear]')) return;
-    filters.tags.clear(); render();
-  });
-  // Close the flavor dropdown when tapping anywhere else.
-  document.addEventListener('click', (e) => {
-    const d = $('#f-tags-wrap');
-    if (d.open && !d.contains(e.target)) d.open = false;
-  });
   $('#list').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) showPlace(c.dataset.id); });
   $('#map').addEventListener('click', (e) => { const l = e.target.closest('[data-open]'); if (l) showPlace(l.dataset.open); });
   $('#btn-add').addEventListener('click', () => showPlaceForm());

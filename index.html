@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <header class="top">
@@ -34,7 +34,10 @@
   </nav>
 
   <section class="filters" id="filters">
-    <input type="search" id="f-search" placeholder="Search places or drinks">
+    <div class="search-wrap">
+      <input type="search" id="f-search" placeholder="search places or drinks · try flavor:ube" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false">
+      <div class="suggest" id="suggest" role="listbox" hidden></div>
+    </div>
     <div class="filter-row">
       <select id="f-show" aria-label="Show on map" hidden>
         <option value="all">all places</option>
@@ -56,10 +59,6 @@
         <option value="3">3+</option>
         <option value="4">4+</option>
       </select>
-      <details class="multi" id="f-tags-wrap">
-        <summary id="f-tags-label">All flavors</summary>
-        <div class="multi-menu" id="f-tags"></div>
-      </details>
       <label class="check" id="f-seasonal-wrap"><input type="checkbox" id="f-seasonal"> Seasonal only</label>
     </div>
     <div class="origin-row" id="origin-row" hidden>
@@ -91,6 +90,6 @@
   <div id="toast" class="toast" hidden></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>
