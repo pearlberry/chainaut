@@ -237,7 +237,7 @@ dialog h2 { font-weight: 600; font-size: 24px; color: var(--chai-dark); }
 }
 
 /* ---------- Cohesive dropdowns (match the flavor picker) ---------- */
-select {
+select, .multi summary {
   -webkit-appearance: none; appearance: none; cursor: pointer;
   font-family: var(--display); font-weight: 600; font-size: 16px;
   padding: 9px 34px 9px 12px; border-radius: 10px;
@@ -246,7 +246,7 @@ select {
   background-repeat: no-repeat; background-position: right 12px center;
 }
 select:focus, .multi[open] summary { outline: none; border-color: var(--chai); }
-.multi summary { font-weight: 600; }
+.multi summary::after { display: none; }
 
 /* ---------- all lowercase, for cuteness ---------- */
 body, dialog, .leaflet-popup-content { text-transform: lowercase; }
