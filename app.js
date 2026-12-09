@@ -1,0 +1,659 @@
+/* Chainaut: a chai latte tracker. Static site; data lives in data/lattes.json
+   and is saved back to the GitHub repo through the contents API. */
+(() => {
+  'use strict';
+
+  // ---------- Constants ----------
+  const DATA_PATH = 'data/lattes.json';
+  const LS_KEY = 'chainaut.settings';
+  const TEMP = { too_cool: 'Too cool', just_right: 'Just right', too_hot: 'Too hot' };
+  const SPICE = { mild: 'Mild', medium: 'Medium', spicy: 'Spicy' };
+  const SWEET = { low: 'Low', med: 'Med', high: 'High' };
+  const FLAIR = { adds: 'Adds', neutral: 'Neutral', detracts: 'Detracts' };
+  const MILKS = ['Whole', '2%', 'Skim', 'Oat', 'Almond', 'Soy', 'Coconut'];
+  const BASE_TAGS = ['ube', 'cardamom', 'ginger', 'eggnog', 'pumpkin'];
+
+  // ---------- State ----------
+  let data = { places: [] };
+  let sha = null;              // sha of data file on GitHub, needed to update it
+  let view = 'tried';
+  let map = null, markers = null;
+  const filters = { q: '', sort: 'score', min: 0, seasonal: false, tags: new Set() };
+  let settings = loadSettings();
+
+  // ---------- Helpers ----------
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = (p) => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const today = () => {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  };
+  const fmtDate = (s) => s ? new Date(s + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const fmtScore = (n) => (n == null ? '–' : (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, ''));
+  const fmtPrice = (n) => (n == null || n === '' ? '' : '$' + Number(n).toFixed(2));
+  const titleCase = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+
+  function loadSettings() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; }
+  }
+  function saveSettings() { localStorage.setItem(LS_KEY, JSON.stringify(settings)); }
+
+  // Guess owner/repo from a github.io URL so the defaults are right on Pages.
+  function guessRepo() {
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+    const repo = location.pathname.split('/').filter(Boolean)[0];
+    return { owner: m ? m[1] : 'pearlberry', repo: m && repo ? repo : 'chainaut' };
+  }
+  const isOwner = () => !!settings.token;
+
+  function toast(msg, ms = 2600) {
+    const t = $('#toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
+  }
+  function setStatus(msg) { $('#status').textContent = msg; }
+
+  // ---------- Scoring ----------
+  // Latte score = flavor stars + flair (+0.5 / 0 / -0.5) - 0.5 if temperature was off.
+  function visitScore(v) {
+    if (!v.flavor) return null;
+    let s = Number(v.flavor);
+    if (v.flair?.effect === 'adds') s += 0.5;
+    if (v.flair?.effect === 'detracts') s -= 0.5;
+    if (v.temperature === 'too_cool' || v.temperature === 'too_hot') s -= 0.5;
+    return Math.max(0, s);
+  }
+  function placeScore(p) {
+    const s = (p.visits || []).map(visitScore).filter((x) => x != null);
+    return s.length ? s.reduce((a, b) => a + b, 0) / s.length : null;
+  }
+  const latestVisit = (p) => [...(p.visits || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+
+  // ---------- GitHub storage ----------
+  const b64encode = (str) => btoa(unescape(encodeURIComponent(str)));
+  const b64decode = (b64) => decodeURIComponent(escape(atob(b64.replace(/\n/g, ''))));
+
+  function apiUrl() {
+    const { owner, repo } = settings;
+    return `https://api.github.com/repos/${owner}/${repo}/contents/${DATA_PATH}`;
+  }
+  function ghHeaders() {
+    return { Authorization: `Bearer ${settings.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  }
+
+  async function loadData() {
+    setStatus('Loading…');
+    try {
+      if (isOwner()) {
+        const r = await fetch(apiUrl() + `?ref=${settings.branch || 'main'}&t=${Date.now()}`, { headers: ghHeaders(), cache: 'no-store' });
+        if (r.status === 404) { data = { places: [] }; sha = null; }
+        else if (!r.ok) throw new Error(`GitHub said ${r.status}. Check your token in settings.`);
+        else { const j = await r.json(); sha = j.sha; data = JSON.parse(b64decode(j.content)); }
+      } else {
+        const r = await fetch(DATA_PATH + '?t=' + Date.now(), { cache: 'no-store' });
+        data = r.ok ? await r.json() : { places: [] };
+      }
+      data.places ||= [];
+      setStatus(isOwner() ? `Signed in to edit · ${settings.owner}/${settings.repo}` : '');
+    } catch (e) {
+      console.error(e);
+      setStatus('Could not load data: ' + e.message);
+      toast(e.message, 5000);
+    }
+    render();
+  }
+
+  async function persist(message) {
+    if (!isOwner()) { toast('Sign in (⚙︎) to save changes.'); return false; }
+    setStatus('Saving…');
+    const body = {
+      message,
+      content: b64encode(JSON.stringify(data, null, 2) + '\n'),
+      branch: settings.branch || 'main',
+    };
+    if (sha) body.sha = sha;
+    try {
+      const r = await fetch(apiUrl(), { method: 'PUT', headers: { ...ghHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.status === 409 || r.status === 422) {
+        throw new Error('The saved data changed somewhere else. Reload the page and try again.');
+      }
+      if (!r.ok) throw new Error(`GitHub said ${r.status} while saving.`);
+      const j = await r.json();
+      sha = j.content.sha;
+      setStatus(`Saved · ${settings.owner}/${settings.repo}`);
+      toast('Saved ✓');
+      return true;
+    } catch (e) {
+      console.error(e);
+      setStatus('Save failed: ' + e.message);
+      toast(e.message, 6000);
+      return false;
+    }
+  }
+
+  // ---------- Google Maps link parsing ----------
+  // Handles long URLs (/maps/place/Name/@lat,lng ... !3dlat!4dlng), ?q=/query= links,
+  // and the "Name\nAddress\nhttps://maps.app.goo.gl/..." text Google's share sheet produces.
+  function parseMapsInput(text) {
+    const out = { name: '', address: '', lat: null, lng: null, mapsUrl: '' };
+    const urlMatch = text.match(/https?:\/\/\S+/);
+    if (urlMatch) out.mapsUrl = urlMatch[0];
+    const before = text.slice(0, urlMatch ? urlMatch.index : text.length).split('\n').map((s) => s.trim()).filter(Boolean);
+    if (before.length) { out.name = before[0]; out.address = before.slice(1).join(', '); }
+
+    const url = out.mapsUrl;
+    if (url) {
+      let u; try { u = new URL(url); } catch { u = null; }
+      const d = decodeURIComponent(url);
+      const precise = d.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+      const at = d.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      const ll = precise || at;
+      if (ll) { out.lat = +ll[1]; out.lng = +ll[2]; }
+      const place = d.match(/\/maps\/place\/([^/@?]+)/);
+      if (place) {
+        const parts = place[1].replace(/\+/g, ' ').split(',').map((s) => s.trim());
+        if (!out.name) out.name = parts[0];
+        if (!out.address && parts.length > 1) out.address = parts.slice(1).join(', ');
+      }
+      const q = u && (u.searchParams.get('q') || u.searchParams.get('query'));
+      if (q) {
+        const coord = q.match(/^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/);
+        if (coord && out.lat == null) { out.lat = +coord[1]; out.lng = +coord[2]; }
+        else if (!coord) {
+          const parts = q.split(',').map((s) => s.trim());
+          if (!out.name) out.name = parts[0];
+          if (!out.address && parts.length > 1) out.address = parts.slice(1).join(', ');
+        }
+      }
+    }
+    return out;
+  }
+
+  // Free geocoding via OpenStreetMap Nominatim (no key; light use only).
+  async function geocode(query) {
+    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0&q=' + encodeURIComponent(query);
+    const r = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('Search failed');
+    return (await r.json()).map((x) => ({ label: x.display_name, lat: +x.lat, lng: +x.lon, name: x.name }));
+  }
+
+  // ---------- Filtering & rendering ----------
+  function allTags() {
+    const set = new Set(BASE_TAGS);
+    data.places.forEach((p) => (p.visits || []).forEach((v) => (v.tags || []).forEach((t) => set.add(t.toLowerCase()))));
+    return [...set];
+  }
+
+  function matches(p) {
+    const q = filters.q.trim().toLowerCase();
+    const visits = p.visits || [];
+    if (q) {
+      const hay = [p.name, p.address, p.wantNote, ...visits.flatMap((v) => [v.drink, v.notes, ...(v.tags || [])])].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (view === 'tried') {
+      if (filters.min && (placeScore(p) ?? 0) < filters.min) return false;
+      if (filters.seasonal && !visits.some((v) => v.seasonal)) return false;
+      if (filters.tags.size && !visits.some((v) => (v.tags || []).some((t) => filters.tags.has(t.toLowerCase())))) return false;
+    }
+    return true;
+  }
+
+  function sorted(list) {
+    const by = {
+      score: (a, b) => (placeScore(b) ?? -1) - (placeScore(a) ?? -1),
+      recent: (a, b) => ((latestVisit(b)?.date || b.addedOn || '')).localeCompare(latestVisit(a)?.date || a.addedOn || ''),
+      name: (a, b) => a.name.localeCompare(b.name),
+      price: (a, b) => (minPrice(a) ?? 1e9) - (minPrice(b) ?? 1e9),
+    }[filters.sort];
+    return [...list].sort(by);
+  }
+  const minPrice = (p) => { const ps = (p.visits || []).map((v) => v.price).filter((x) => x != null && x !== ''); return ps.length ? Math.min(...ps) : null; };
+
+  function render() {
+    const tried = data.places.filter((p) => (p.visits || []).length);
+    const want = data.places.filter((p) => !(p.visits || []).length);
+    $('#count-tried').textContent = tried.length ? `(${tried.length})` : '';
+    $('#count-want').textContent = want.length ? `(${want.length})` : '';
+    $$('.owner-only').forEach((el) => (el.hidden = !isOwner()));
+    $('#btn-settings').textContent = isOwner() ? '⚙︎ Editing' : '⚙︎';
+
+    // filter UI only matters for the tried/map views
+    const showFilters = view !== 'want';
+    $('#f-sort').parentElement.hidden = !showFilters;
+    $('#f-tags').hidden = !showFilters;
+    renderTagFilter();
+
+    const pool = view === 'want' ? want : view === 'tried' ? tried : data.places;
+    const list = sorted(pool.filter(matches));
+
+    $('#list').hidden = view === 'map';
+    $('#map').hidden = view !== 'map';
+    const empty = $('#empty');
+    empty.hidden = list.length > 0 || view === 'map';
+    empty.textContent = data.places.length === 0
+      ? (isOwner() ? 'No places yet. Tap “+ Add place” to start your journey.' : 'No lattes logged yet.')
+      : view === 'want' ? 'Nothing on the want-to-try list.' : 'No lattes match these filters.';
+
+    if (view === 'map') renderMap(list); else renderList(list);
+  }
+
+  function renderTagFilter() {
+    $('#f-tags').innerHTML = allTags().map((t) =>
+      `<button class="chip ${filters.tags.has(t) ? 'on' : ''}" data-tag="${esc(t)}">${esc(titleCase(t))}</button>`).join('');
+  }
+
+  function visitBadges(v) {
+    const b = [];
+    if (v.temperature) b.push(`<span class="badge ${v.temperature === 'just_right' ? 'good' : 'bad'}">${TEMP[v.temperature]}</span>`);
+    if (v.spice) b.push(`<span class="badge">Spice: ${SPICE[v.spice]}</span>`);
+    if (v.sweetness) b.push(`<span class="badge">Sweet: ${SWEET[v.sweetness]}</span>`);
+    if (v.flair?.effect && v.flair.effect !== 'neutral') b.push(`<span class="badge ${v.flair.effect === 'adds' ? 'good' : 'bad'}">Flair ${v.flair.effect === 'adds' ? '+' : '−'}${v.flair.note ? ': ' + esc(v.flair.note) : ''}</span>`);
+    if (v.seasonal) b.push('<span class="badge seasonal">Seasonal</span>');
+    (v.tags || []).forEach((t) => b.push(`<span class="badge">${esc(titleCase(t))}</span>`));
+    return b.join('');
+  }
+
+  function renderList(list) {
+    $('#list').innerHTML = list.map((p) => {
+      const v = latestVisit(p);
+      const n = (p.visits || []).length;
+      const score = placeScore(p);
+      return `<article class="card" data-id="${esc(p.id)}">
+        <div class="card-head">
+          <h3>${esc(p.name)}</h3>
+          ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>` : ''}
+        </div>
+        ${p.address ? `<div class="addr">${esc(p.address)}</div>` : ''}
+        ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''}</div>
+              <div class="badges">${visitBadges(v)}</div>`
+            : p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}
+      </article>`;
+    }).join('');
+  }
+
+  function renderMap(list) {
+    if (!window.L) { $('#map').textContent = 'Map could not load.'; return; }
+    if (!map) {
+      map = L.map('map');
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(map);
+      markers = L.layerGroup().addTo(map);
+      map.setView([41.8781, -87.6298], 11);
+    }
+    setTimeout(() => map.invalidateSize(), 50);
+    markers.clearLayers();
+    const pts = [];
+    list.filter((p) => p.lat != null && p.lng != null).forEach((p) => {
+      const tried = (p.visits || []).length > 0;
+      const icon = L.divIcon({
+        className: '',
+        html: `<div style="background:${tried ? '#b5651d' : '#fff'};border:3px solid #b5651d;width:18px;height:18px;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.3)"></div>`,
+        iconSize: [18, 18], iconAnchor: [9, 9],
+      });
+      const m = L.marker([p.lat, p.lng], { icon }).addTo(markers);
+      m.bindPopup(`<strong>${esc(p.name)}</strong><br>${tried ? 'Score ' + fmtScore(placeScore(p)) + ' / 4.5' : 'Want to try'}<br><span class="popup-link" data-open="${esc(p.id)}">Details</span>`);
+      pts.push([p.lat, p.lng]);
+    });
+    if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
+  }
+
+  // ---------- Modal ----------
+  const modal = $('#modal');
+  function openModal(html, onMount) {
+    $('#modal-body').innerHTML = html;
+    if (!modal.open) modal.showModal();
+    $('.modal-inner').scrollTop = 0;
+    onMount && onMount($('#modal-body'));
+  }
+  const closeModal = () => modal.close();
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || e.target.closest('[data-close]')) closeModal();
+  });
+
+  // Segmented control helper
+  function seg(name, options, value) {
+    return `<div class="seg" data-seg="${name}">${Object.entries(options).map(([k, label]) =>
+      `<button type="button" data-val="${k}" class="${value === k ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+  }
+  function wireSegs(root, onChange) {
+    $$('.seg', root).forEach((s) => s.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const was = b.classList.contains('on');
+      $$('button', s).forEach((x) => x.classList.remove('on'));
+      if (!was) b.classList.add('on');
+      onChange && onChange();
+    }));
+  }
+  const segVal = (root, name) => $(`[data-seg="${name}"] .on`, root)?.dataset.val || null;
+
+  // ---------- Place detail ----------
+  function showPlace(id) {
+    const p = data.places.find((x) => x.id === id);
+    if (!p) return;
+    const visits = [...(p.visits || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    openModal(`
+      <h2>${esc(p.name)}</h2>
+      <p class="sub">${esc(p.address || '')}${p.mapsUrl ? ` · <a href="${esc(p.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</p>
+      ${visits.length ? `<div class="score-preview"><span>Average latte score across ${visits.length} visit${visits.length > 1 ? 's' : ''}</span><strong>${fmtScore(placeScore(p))}</strong></div>` : `<p class="hint">On the want-to-try list${p.wantNote ? ': ' + esc(p.wantNote) : '.'}</p>`}
+      <div class="visits">${visits.map((v) => `
+        <div class="visit">
+          <div class="visit-head"><h4>${esc(v.drink || 'Chai latte')}</h4><span class="score">${fmtScore(visitScore(v))}</span></div>
+          <div class="breakdown">${fmtDate(v.date)}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${'★'.repeat(v.flavor || 0)}${'☆'.repeat(4 - (v.flavor || 0))} flavor</div>
+          <div class="badges">${visitBadges(v)}</div>
+          ${v.notes ? `<div class="notes">${esc(v.notes)}</div>` : ''}
+          ${isOwner() ? `<div class="actions"><button class="btn small" data-edit-visit="${esc(v.id)}">Edit</button><button class="btn small danger" data-del-visit="${esc(v.id)}">Delete</button></div>` : ''}
+        </div>`).join('')}
+      </div>
+      ${isOwner() ? `<div class="actions" style="margin-top:14px">
+        <button class="btn small danger" id="del-place">Delete place</button>
+        <button class="btn small" id="edit-place">Edit place</button>
+        <button class="btn primary" id="rate">Rate a latte</button>
+      </div>` : ''}
+    `, (root) => {
+      $('#rate', root)?.addEventListener('click', () => showVisitForm(p));
+      $('#edit-place', root)?.addEventListener('click', () => showPlaceForm(p));
+      $('#del-place', root)?.addEventListener('click', async () => {
+        if (!confirmInline(root, `Delete ${p.name} and all its ratings?`)) return;
+        data.places = data.places.filter((x) => x !== p);
+        if (await persist(`Delete ${p.name}`)) { closeModal(); render(); }
+      });
+      $$('[data-edit-visit]', root).forEach((b) => b.addEventListener('click', () =>
+        showVisitForm(p, p.visits.find((v) => v.id === b.dataset.editVisit))));
+      $$('[data-del-visit]', root).forEach((b) => b.addEventListener('click', async () => {
+        if (!confirmInline(b, 'Delete this rating?')) return;
+        p.visits = p.visits.filter((v) => v.id !== b.dataset.delVisit);
+        if (await persist(`Delete a rating at ${p.name}`)) { render(); showPlace(p.id); }
+      }));
+    });
+  }
+
+  // Two-tap confirm without browser dialogs: first tap arms, second tap confirms.
+  function confirmInline(el, msg) {
+    const btn = el.closest ? (el.tagName === 'BUTTON' ? el : $('#del-place', el)) : el;
+    if (btn.dataset.armed) return true;
+    btn.dataset.armed = '1';
+    const old = btn.textContent;
+    btn.textContent = 'Tap again to confirm';
+    toast(msg);
+    setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 4000);
+    return false;
+  }
+
+  // ---------- Add / edit place ----------
+  function showPlaceForm(existing) {
+    const p = existing ? { ...existing } : { name: '', address: '', lat: null, lng: null, mapsUrl: '', wantNote: '' };
+    openModal(`
+      <h2>${existing ? 'Edit place' : 'Add a place'}</h2>
+      <p class="sub">${existing ? '' : 'Paste a Google Maps share link (or the whole share text), or search by name.'}</p>
+      <div class="form">
+        ${existing ? '' : `<div class="field">
+          <label for="paste">Google Maps link</label>
+          <textarea id="paste" rows="3" placeholder="https://maps.app.goo.gl/… or https://www.google.com/maps/place/…"></textarea>
+          <p class="hint" id="paste-hint"></p>
+        </div>`}
+        <div class="field">
+          <label for="pname">Name</label>
+          <input type="text" id="pname" value="${esc(p.name)}" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="paddr">Address</label>
+          <input type="text" id="paddr" value="${esc(p.address)}" autocomplete="off">
+        </div>
+        <div class="field">
+          <div class="actions" style="justify-content:flex-start"><button type="button" class="btn small" id="find">Find on map</button><span class="hint" id="loc">${p.lat != null ? `📍 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` : 'No map pin yet'}</span></div>
+          <div class="results" id="results"></div>
+        </div>
+        <div class="field">
+          <label for="pwant">Why I want to try it (optional)</label>
+          <input type="text" id="pwant" value="${esc(p.wantNote || '')}" autocomplete="off">
+        </div>
+        <div class="actions">
+          <button class="btn" data-close>Cancel</button>
+          ${existing ? '' : '<button class="btn" id="save-rate">Save &amp; rate now</button>'}
+          <button class="btn primary" id="save-place">${existing ? 'Save' : 'Save to want-to-try'}</button>
+        </div>
+      </div>
+    `, (root) => {
+      const setLoc = (lat, lng) => {
+        p.lat = lat; p.lng = lng;
+        $('#loc', root).textContent = lat != null ? `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'No map pin yet';
+      };
+      const paste = $('#paste', root);
+      if (paste) {
+        paste.addEventListener('input', () => {
+          const r = parseMapsInput(paste.value);
+          p.mapsUrl = r.mapsUrl;
+          if (r.name) $('#pname', root).value = r.name;
+          if (r.address) $('#paddr', root).value = r.address;
+          if (r.lat != null) setLoc(r.lat, r.lng);
+          const hint = $('#paste-hint', root);
+          if (!paste.value.trim()) hint.textContent = '';
+          else if (r.lat != null) hint.textContent = 'Got the location from the link ✓';
+          else if (/goo\.gl|g\.co/.test(r.mapsUrl)) hint.textContent = 'Short links hide the details. Type the name above, then tap “Find on map”.';
+          else hint.textContent = 'Couldn’t read a location from that. Use “Find on map”.';
+        });
+        setTimeout(() => paste.focus(), 50);
+      }
+      $('#find', root).addEventListener('click', async () => {
+        const q = [$('#pname', root).value, $('#paddr', root).value].filter(Boolean).join(', ');
+        if (!q) { toast('Type a name or address first.'); return; }
+        const box = $('#results', root);
+        box.innerHTML = '<p class="hint">Searching OpenStreetMap…</p>';
+        try {
+          let res = await geocode(q);
+          if (!res.length && $('#paddr', root).value) res = await geocode($('#paddr', root).value);
+          if (!res.length) { box.innerHTML = '<p class="hint">No matches. Try adding the city, or just the street address.</p>'; return; }
+          box.innerHTML = res.map((r, i) => `<button type="button" class="result" data-i="${i}">${esc(r.label)}</button>`).join('');
+          $$('.result', box).forEach((b) => b.addEventListener('click', () => {
+            const r = res[+b.dataset.i];
+            setLoc(r.lat, r.lng);
+            if (!$('#paddr', root).value) $('#paddr', root).value = r.label;
+            box.innerHTML = '';
+          }));
+        } catch { box.innerHTML = '<p class="hint">Search failed. Try again in a moment.</p>'; }
+      });
+      const save = async (thenRate) => {
+        const name = $('#pname', root).value.trim();
+        if (!name) { toast('Give the place a name.'); return; }
+        Object.assign(p, { name, address: $('#paddr', root).value.trim(), wantNote: $('#pwant', root).value.trim() });
+        let target;
+        if (existing) { target = existing; Object.assign(existing, p); }
+        else { target = { id: uid('p'), addedOn: today(), visits: [], ...p }; data.places.push(target); }
+        if (thenRate) { render(); showVisitForm(target, null, true); return; }
+        if (await persist(`${existing ? 'Update' : 'Add'} ${name}`)) { render(); existing ? showPlace(target.id) : closeModal(); }
+      };
+      $('#save-place', root).addEventListener('click', () => save(false));
+      $('#save-rate', root)?.addEventListener('click', () => save(true));
+    });
+  }
+
+  // ---------- Rate / edit a visit ----------
+  function showVisitForm(place, existing, isNewPlace) {
+    const v = existing ? JSON.parse(JSON.stringify(existing)) : {
+      date: today(), drink: '', price: '', milk: '', temperature: null, spice: null, sweetness: null,
+      flavor: 0, flair: { effect: 'neutral', note: '' }, tags: [], seasonal: false, notes: '',
+    };
+    const tags = new Set((v.tags || []).map((t) => t.toLowerCase()));
+    const knownTags = [...new Set([...allTags(), ...tags])];
+    const milkIsOther = v.milk && !MILKS.includes(v.milk);
+
+    openModal(`
+      <h2>${existing ? 'Edit rating' : 'Rate a latte'}</h2>
+      <p class="sub">${esc(place.name)}</p>
+      <div class="form">
+        <div class="row2">
+          <div class="field"><label for="vdate">Date</label><input type="date" id="vdate" value="${esc(v.date)}"></div>
+          <div class="field"><label for="vprice">Price ($)</label><input type="number" id="vprice" inputmode="decimal" step="0.01" min="0" value="${esc(v.price ?? '')}"></div>
+        </div>
+        <div class="field"><label for="vdrink">Drink name</label><input type="text" id="vdrink" placeholder="Chai latte" value="${esc(v.drink)}" autocomplete="off"></div>
+        <div class="field"><label for="vmilk">Milk</label>
+          <select id="vmilk">
+            <option value="">Not sure</option>
+            ${MILKS.map((m) => `<option ${v.milk === m ? 'selected' : ''}>${m}</option>`).join('')}
+            <option value="__other" ${milkIsOther ? 'selected' : ''}>Other…</option>
+          </select>
+          <input type="text" id="vmilk-other" placeholder="e.g. Oat + whole" value="${milkIsOther ? esc(v.milk) : ''}" ${milkIsOther ? '' : 'hidden'}>
+        </div>
+
+        <div class="field"><span class="label">Overall flavor</span>
+          <div class="stars" id="stars">${[1, 2, 3, 4].map((n) => `<button type="button" data-n="${n}" class="${n <= v.flavor ? 'on' : ''}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
+          <p class="hint">1 = bad, 4 = delicious</p>
+        </div>
+        <div class="field"><span class="label">Drinking temperature</span>${seg('temperature', TEMP, v.temperature)}</div>
+        <div class="field"><span class="label">Spice intensity</span>${seg('spice', SPICE, v.spice)}</div>
+        <div class="field"><span class="label">Sweetness</span>${seg('sweetness', SWEET, v.sweetness)}</div>
+        <div class="field"><span class="label">Flair (bonus)</span>${seg('flair', FLAIR, v.flair?.effect || 'neutral')}
+          <input type="text" id="vflair" placeholder="What's the flair? e.g. burnt sugar" value="${esc(v.flair?.note || '')}">
+        </div>
+
+        <div class="field"><span class="label">Flavor tags</span>
+          <div class="chips" id="vtags">${knownTags.map((t) => `<button type="button" class="chip ${tags.has(t) ? 'on' : ''}" data-tag="${esc(t)}">${esc(titleCase(t))}</button>`).join('')}</div>
+          <div class="actions" style="justify-content:flex-start"><input type="text" id="vtag-new" placeholder="Add your own (e.g. rose)" style="flex:1"><button type="button" class="btn small" id="vtag-add">Add</button></div>
+        </div>
+        <label class="check" style="font-size:15px;color:var(--ink)"><input type="checkbox" id="vseasonal" ${v.seasonal ? 'checked' : ''}> Seasonal / limited-time drink</label>
+        <div class="field"><label for="vnotes">Notes</label><textarea id="vnotes" placeholder="Your review…">${esc(v.notes)}</textarea></div>
+
+        <div class="score-preview"><span id="breakdown">Pick a flavor rating</span><strong id="preview">–</strong></div>
+        <div class="actions">
+          <button class="btn" id="vcancel">Cancel</button>
+          <button class="btn primary" id="vsave">Save rating</button>
+        </div>
+      </div>
+    `, (root) => {
+      const collect = () => {
+        const milkSel = $('#vmilk', root).value;
+        const price = $('#vprice', root).value;
+        return {
+          ...v,
+          date: $('#vdate', root).value || today(),
+          drink: $('#vdrink', root).value.trim(),
+          price: price === '' ? null : Math.round(parseFloat(price) * 100) / 100,
+          milk: milkSel === '__other' ? $('#vmilk-other', root).value.trim() : milkSel,
+          flavor: $$('#stars .on', root).length,
+          temperature: segVal(root, 'temperature'),
+          spice: segVal(root, 'spice'),
+          sweetness: segVal(root, 'sweetness'),
+          flair: { effect: segVal(root, 'flair') || 'neutral', note: $('#vflair', root).value.trim() },
+          tags: [...tags],
+          seasonal: $('#vseasonal', root).checked,
+          notes: $('#vnotes', root).value.trim(),
+        };
+      };
+      const updatePreview = () => {
+        const c = collect();
+        const s = visitScore(c);
+        $('#preview', root).textContent = fmtScore(s);
+        if (!c.flavor) { $('#breakdown', root).textContent = 'Pick a flavor rating'; return; }
+        const parts = [`${c.flavor}★`];
+        if (c.flair.effect === 'adds') parts.push('+0.5 flair');
+        if (c.flair.effect === 'detracts') parts.push('−0.5 flair');
+        if (c.temperature === 'too_cool' || c.temperature === 'too_hot') parts.push('−0.5 temp');
+        $('#breakdown', root).textContent = 'Latte score: ' + parts.join(' ');
+      };
+      wireSegs(root, updatePreview);
+      $('#stars', root).addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        const n = +b.dataset.n;
+        $$('#stars button', root).forEach((x) => x.classList.toggle('on', +x.dataset.n <= n));
+        updatePreview();
+      });
+      $('#vmilk', root).addEventListener('change', (e) => { $('#vmilk-other', root).hidden = e.target.value !== '__other'; });
+      $('#vtags', root).addEventListener('click', (e) => {
+        const b = e.target.closest('.chip'); if (!b) return;
+        const t = b.dataset.tag;
+        tags.has(t) ? tags.delete(t) : tags.add(t);
+        b.classList.toggle('on');
+      });
+      const addTag = () => {
+        const inp = $('#vtag-new', root);
+        const t = inp.value.trim().toLowerCase();
+        if (!t) return;
+        if (!tags.has(t)) {
+          tags.add(t);
+          const existingChip = $(`#vtags [data-tag="${CSS.escape(t)}"]`, root);
+          if (existingChip) existingChip.classList.add('on');
+          else $('#vtags', root).insertAdjacentHTML('beforeend', `<button type="button" class="chip on" data-tag="${esc(t)}">${esc(titleCase(t))}</button>`);
+        }
+        inp.value = '';
+      };
+      $('#vtag-add', root).addEventListener('click', addTag);
+      $('#vtag-new', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } });
+      $('#vcancel', root).addEventListener('click', () => {
+        if (isNewPlace) { persist(`Add ${place.name}`).then(() => { render(); closeModal(); }); }
+        else showPlace(place.id);
+      });
+      $('#vsave', root).addEventListener('click', async () => {
+        const c = collect();
+        if (!c.flavor) { toast('Give it a flavor rating (1–4 stars).'); return; }
+        place.visits ||= [];
+        if (existing) Object.assign(existing, c);
+        else place.visits.push({ id: uid('v'), ...c });
+        if (await persist(`${existing ? 'Update' : 'Rate'} ${c.drink || 'chai latte'} at ${place.name}`)) { render(); showPlace(place.id); }
+      });
+      updatePreview();
+    });
+  }
+
+  // ---------- Settings / sign in ----------
+  function showSettings() {
+    const g = guessRepo();
+    openModal(`
+      <h2>Sign in to edit</h2>
+      <p class="sub">Anyone can read this site. To add or rate lattes, paste a GitHub token that can write to the repo. It's stored only in this browser.</p>
+      <div class="form">
+        <div class="field"><label for="stoken">GitHub token</label><input type="password" id="stoken" value="${esc(settings.token || '')}" autocomplete="off" placeholder="github_pat_…"></div>
+        <p class="hint">Create one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a>: pick only the <strong>${esc(settings.repo || g.repo)}</strong> repo, and set <em>Contents</em> to <em>Read and write</em>.</p>
+        <div class="row2">
+          <div class="field"><label for="sowner">Owner</label><input type="text" id="sowner" value="${esc(settings.owner || g.owner)}"></div>
+          <div class="field"><label for="srepo">Repo</label><input type="text" id="srepo" value="${esc(settings.repo || g.repo)}"></div>
+        </div>
+        <div class="field"><label for="sbranch">Branch</label><input type="text" id="sbranch" value="${esc(settings.branch || 'main')}"></div>
+        <div class="actions">
+          ${settings.token ? '<button class="btn danger" id="signout">Sign out</button>' : ''}
+          <button class="btn" data-close>Cancel</button>
+          <button class="btn primary" id="ssave">Save</button>
+        </div>
+      </div>
+    `, (root) => {
+      $('#ssave', root).addEventListener('click', async () => {
+        settings = {
+          token: $('#stoken', root).value.trim(),
+          owner: $('#sowner', root).value.trim(),
+          repo: $('#srepo', root).value.trim(),
+          branch: $('#sbranch', root).value.trim() || 'main',
+        };
+        saveSettings(); closeModal(); await loadData();
+      });
+      $('#signout', root)?.addEventListener('click', async () => {
+        settings = {}; saveSettings(); closeModal(); await loadData();
+      });
+    });
+  }
+
+  // ---------- Wiring ----------
+  $$('.tab').forEach((t) => t.addEventListener('click', () => {
+    view = t.dataset.view;
+    $$('.tab').forEach((x) => x.classList.toggle('active', x === t));
+    render();
+  }));
+  $('#f-search').addEventListener('input', (e) => { filters.q = e.target.value; render(); });
+  $('#f-sort').addEventListener('change', (e) => { filters.sort = e.target.value; render(); });
+  $('#f-min').addEventListener('change', (e) => { filters.min = +e.target.value; render(); });
+  $('#f-seasonal').addEventListener('change', (e) => { filters.seasonal = e.target.checked; render(); });
+  $('#f-tags').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const t = b.dataset.tag;
+    filters.tags.has(t) ? filters.tags.delete(t) : filters.tags.add(t);
+    render();
+  });
+  $('#list').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) showPlace(c.dataset.id); });
+  $('#map').addEventListener('click', (e) => { const l = e.target.closest('[data-open]'); if (l) showPlace(l.dataset.open); });
+  $('#btn-add').addEventListener('click', () => showPlaceForm());
+  $('#btn-settings').addEventListener('click', showSettings);
+
+  loadData();
+})();

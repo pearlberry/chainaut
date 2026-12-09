@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Chainaut · a chai latte journey</title>
+  <meta name="description" content="Chai lattes, discovered, tried and rated.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Chainaut</h1>
+      <p class="tagline">a chai latte journey</p>
+    </div>
+    <div class="top-actions">
+      <button id="btn-add" class="btn primary owner-only" hidden>+ Add place</button>
+      <button id="btn-settings" class="btn ghost" title="Sign in to edit">⚙︎</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="tried" role="tab">Tried <span class="count" id="count-tried"></span></button>
+    <button class="tab" data-view="want" role="tab">Want to try <span class="count" id="count-want"></span></button>
+    <button class="tab" data-view="map" role="tab">Map</button>
+  </nav>
+
+  <section class="filters" id="filters">
+    <input type="search" id="f-search" placeholder="Search places or drinks">
+    <div class="filter-row">
+      <select id="f-sort" aria-label="Sort">
+        <option value="score">Best score</option>
+        <option value="recent">Most recent</option>
+        <option value="name">Name</option>
+        <option value="price">Lowest price</option>
+      </select>
+      <select id="f-min" aria-label="Minimum score">
+        <option value="0">Any score</option>
+        <option value="2">2+</option>
+        <option value="3">3+</option>
+        <option value="4">4+</option>
+      </select>
+      <label class="check"><input type="checkbox" id="f-seasonal"> Seasonal only</label>
+    </div>
+    <div class="chips" id="f-tags"></div>
+  </section>
+
+  <main>
+    <div id="list" class="list"></div>
+    <div id="map" class="map" hidden></div>
+    <p id="empty" class="empty" hidden></p>
+  </main>
+
+  <footer class="foot">
+    <span id="status"></span>
+  </footer>
+
+  <!-- Modal shell -->
+  <dialog id="modal">
+    <div class="modal-inner">
+      <button class="modal-close" aria-label="Close" data-close>×</button>
+      <div id="modal-body"></div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
