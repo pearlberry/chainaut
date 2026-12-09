@@ -362,7 +362,7 @@
       too_hot: { fill: '#e0604f', level: 7, label: 'too hot', extra: '<g fill="none" stroke="#e0604f" stroke-width="1.6" stroke-linecap="round"><path d="M27 15q-2-2.5 0-5t0-5"/><path d="M31.5 15q-2-2.5 0-5t0-5"/></g>' },
     }[temp];
     if (!v) return '';
-    return `<span class="thermo" title="${v.label}"><svg viewBox="0 0 36 44" aria-hidden="true">
+    return `<span class="thermo" title="${v.label}" role="img" aria-label="temperature: ${v.label}"><svg viewBox="0 0 36 44" aria-hidden="true">
       <rect x="9" y="3" width="10" height="28" rx="5" fill="#fffaf2" stroke="#3b2a1e" stroke-width="2.2"/>
       <rect x="12" y="${v.level}" width="4" height="${32 - v.level}" rx="2" fill="${v.fill}"/>
       <circle cx="14" cy="35" r="7" fill="${v.fill}" stroke="#3b2a1e" stroke-width="2.2"/>
@@ -370,7 +370,7 @@
       <circle cx="12" cy="33.5" r="1.6" fill="#fff" opacity=".7"/>
       <path d="M19 10h3M19 16h3M19 22h3" stroke="#3b2a1e" stroke-width="1.6" stroke-linecap="round"/>
       ${v.extra}
-    </svg><span class="thermo-label">${v.label}</span></span>`;
+    </svg></span>`;
   }
 
   function visitBadges(v) {
