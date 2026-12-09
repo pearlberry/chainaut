@@ -258,3 +258,11 @@ button, select, option, summary, input::placeholder, textarea::placeholder { tex
 .map-legend { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; font-family: var(--display); font-size: 13px; display: flex; gap: 12px; text-transform: lowercase; }
 .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .map-legend i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #3b2a1e; display: inline-block; }
+
+/* top-down chai cup beside each card */
+.card { grid-template-columns: 56px 1fr; column-gap: 14px; align-items: start; }
+.card-body { display: grid; gap: 6px; min-width: 0; }
+.cup { width: 56px; height: 56px; display: block; border-radius: 50%; }
+.cup.photo { background: center / cover no-repeat; border: 6px solid #e8dccb; box-shadow: inset 0 0 0 1.5px rgba(59, 42, 30, .15); }
+.map-legend i.want { background: #efe6f8; border: 1.5px dashed #8f6fb3; }
+@media (max-width: 480px) { .card { grid-template-columns: 44px 1fr; column-gap: 12px; } .cup { width: 44px; height: 44px; } }

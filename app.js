@@ -310,12 +310,32 @@
     return b.join('');
   }
 
+  // A top-down cup of chai for each place: the tint and latte art vary by place, so cards are easy to tell apart.
+  function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
+  function chaiTop(p) {
+    if (p.photo) return `<div class="cup photo" style="background-image:url('${esc(p.photo)}')"></div>`;
+    const h = hash(p.id || p.name);
+    const tea = ['#c98a4b', '#b97a3f', '#d49a5e', '#a86b36', '#c4844f'][h % 5];
+    const rim = ['#e8dccb', '#dcd0e6', '#e6d3c4', '#d9e2d6', '#eadbd3'][(h >> 3) % 5];
+    const foam = '#f6e6cf';
+    const arts = [
+      `<path d="M24 31c-6-4.5-8-7.5-8-10.3 0-2.6 2-4.2 4.2-4.2 1.7 0 3 .9 3.8 2.3.8-1.4 2.1-2.3 3.8-2.3 2.2 0 4.2 1.6 4.2 4.2 0 2.8-2 5.8-8 10.3z" fill="${foam}"/>`,
+      `<g fill="none" stroke="${foam}" stroke-width="2.4" stroke-linecap="round"><path d="M24 33V14"/><path d="M18 17q6 3 12 0M17 21.5q7 3.5 14 0M17.5 26q6.5 3.5 13 0M19.5 30q4.5 2.5 9 0"/></g>`,
+      `<path d="M24 24m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M24 24m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" fill="none" stroke="${foam}" stroke-width="2.2"/>`,
+      `<g fill="${foam}"><circle cx="24" cy="24" r="5"/><circle cx="16" cy="19" r="1.6"/><circle cx="31" cy="17" r="1.3"/><circle cx="30" cy="31" r="1.7"/><circle cx="17" cy="30" r="1.2"/></g>`,
+      `<path d="M24 16l1.9 5.4 5.6.2-4.4 3.5 1.6 5.4L24 27.4l-4.7 3.1 1.6-5.4-4.4-3.5 5.6-.2z" fill="${foam}"/>`,
+    ];
+    return `<svg class="cup" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="${rim}"/><circle cx="24" cy="24" r="16.5" fill="${tea}"/><circle cx="24" cy="24" r="16.5" fill="none" stroke="#3b2a1e" stroke-opacity=".12" stroke-width="2"/>${arts[(h >> 6) % arts.length]}<circle cx="24" cy="24" r="22" fill="none" stroke="#3b2a1e" stroke-opacity=".18" stroke-width="1.5"/></svg>`;
+  }
+
   function renderList(list) {
     $('#list').innerHTML = list.map((p) => {
       const v = latestVisit(p);
       const n = (p.visits || []).length;
       const score = placeScore(p);
       return `<article class="card" data-id="${esc(p.id)}">
+        ${chaiTop(p)}
+        <div class="card-body">
         <div class="card-head">
           <h3>${esc(p.name)}</h3>
           ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>` : '<span class="pill-want">to explore</span>'}
@@ -324,6 +344,7 @@
         ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''}</div>
               <div class="badges">${visitBadges(v)}</div>`
             : p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}
+        </div>
       </article>`;
     }).join('');
   }
@@ -339,7 +360,7 @@
       const legend = L.control({ position: 'bottomleft' });
       legend.onAdd = () => {
         const d = L.DomUtil.create('div', 'map-legend');
-        d.innerHTML = '<span><i style="background:#b5651d"></i>tried</span><span><i style="background:#7b4fc9"></i>want to try</span>';
+        d.innerHTML = '<span><i style="background:#b5651d"></i>tried</span><span><i class="want"></i>want to try</span>';
         return d;
       };
       legend.addTo(map);
@@ -350,14 +371,12 @@
     const pts = [];
     list.filter((p) => p.lat != null && p.lng != null).forEach((p) => {
       const tried = (p.visits || []).length > 0;
-      const color = tried ? '#b5651d' : '#7b4fc9';
-      const inner = tried
-        ? '<path d="M15 8.5l1.8 4 4.3.4-3.3 2.9 1 4.2-3.8-2.3-3.8 2.3 1-4.2-3.3-2.9 4.3-.4z" fill="#f2b45a"/>'
-        : '<circle cx="15" cy="14" r="5" fill="#fff"/>';
       const icon = L.divIcon({
-        className: 'pin',
-        html: `<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-13.5 13-24A13 13 0 0 0 2 15c0 10.5 13 24 13 24z" fill="${color}" stroke="#3b2a1e" stroke-width="2"/>${inner}</svg>`,
-        iconSize: [30, 40], iconAnchor: [15, 39], popupAnchor: [0, -34],
+        className: '',
+        html: tried
+          ? '<div style="width:26px;height:26px;border-radius:50%;background:#b5651d;border:3px solid #3b2a1e;color:#f2b45a;font-size:13px;line-height:20px;text-align:center;box-shadow:0 2px 0 rgba(59,42,30,.35)">✦</div>'
+          : '<div style="width:22px;height:22px;border-radius:50%;background:#efe6f8;border:3px dashed #8f6fb3;box-shadow:0 2px 0 rgba(59,42,30,.25)"></div>',
+        iconSize: tried ? [26, 26] : [22, 22], iconAnchor: tried ? [13, 13] : [11, 11], popupAnchor: [0, -12],
       });
       const m = L.marker([p.lat, p.lng], { icon }).addTo(markers);
       m.bindPopup(`<strong>${esc(p.name)}</strong><br>${tried ? 'Score ' + fmtScore(placeScore(p)) + ' / 4.5' : 'Want to try'}<br><span class="popup-link" data-open="${esc(p.id)}">Details</span>`);
