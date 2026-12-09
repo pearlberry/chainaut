@@ -386,3 +386,15 @@ dialog h2 .god-pill { font-size: 13px; margin-left: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .card.god, .orbit, .god-pill, .god-stars, .god-toggle.on { animation: none; }
 }
+
+/* god tier tab */
+.tab-god .god-tab-text {
+  font-weight: 700;
+  background: linear-gradient(100deg, #b5651d, #f2b45a 25%, #fff0c9 40%, #c9a6e8 60%, #8f6fb3 80%, #b5651d);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shimmer 3.5s linear infinite; filter: drop-shadow(0 0 4px rgba(242, 180, 90, .45));
+}
+.tab-god.active { box-shadow: 0 1px 4px rgba(90, 60, 120, .15), 0 0 0 1.5px rgba(242, 180, 90, .6), 0 0 14px -2px rgba(242, 180, 90, .7); }
+.tab-god .count { color: #8f6fb3; }
+@media (max-width: 480px) { .tabs { overflow-x: auto; } .tab { flex: 1 0 auto; padding: 8px 9px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .tab-god .god-tab-text { animation: none; } }

@@ -272,7 +272,7 @@
       if (!hay.includes(q)) return false;
     }
     // Score, seasonal and flavor filters apply to tried places (on the list and the map).
-    if (view === 'tried' || (view === 'map' && visits.length)) {
+    if (view === 'tried' || view === 'god' || (view === 'map' && visits.length)) {
       if (filters.min && (placeScore(p) ?? 0) < filters.min) return false;
       if (filters.seasonal && !visits.some((v) => v.seasonal)) return false;
     }
@@ -340,7 +340,9 @@
 
     $('#f-show').hidden = view !== 'map';
     const mapPool = filters.show === 'tried' ? tried : filters.show === 'want' ? want : data.places;
-    const pool = view === 'want' ? want : view === 'tried' ? tried : mapPool;
+    const gods = tried.filter(isGod);
+    $('#count-god').textContent = gods.length ? `(${gods.length})` : '';
+    const pool = view === 'want' ? want : view === 'tried' ? tried : view === 'god' ? gods : mapPool;
     const list = sorted(pool.filter(matches));
 
     $('#list').hidden = view === 'map';
@@ -350,6 +352,7 @@
     $('#empty-text').innerHTML = data.places.length === 0
       ? (isOwner() ? '<strong>Houston, we have no lattes.</strong><br>Tap “+ Add place” to launch your first mission.' : '<strong>Houston, we have no lattes.</strong><br>Check back after the first mission.')
       : view === 'want' ? '<strong>No destinations charted.</strong><br>Add a place you’re curious about.'
+      : view === 'god' && !tried.some(isGod) ? '<strong>The heavens are quiet.</strong><br>Mark a transcendent latte as god tier when you rate it.'
       : view === 'tried' && !tried.length ? '<strong>No lattes tasted yet.</strong><br>Rate one from your want-to-try list.'
       : '<strong>Nothing in this orbit.</strong><br>Try loosening the filters.';
 
