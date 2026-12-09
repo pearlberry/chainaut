@@ -433,7 +433,7 @@
           const hint = $('#paste-hint', root);
           if (!paste.value.trim()) hint.textContent = '';
           else if (r.lat != null) hint.textContent = 'Got the location from the link ✓';
-          else if (/goo\.gl|g\.co/.test(r.mapsUrl)) hint.textContent = 'Short links hide the details. Type the name above, then tap “Find on map”.';
+          else if (/goo\.gl|g\.co/.test(r.mapsUrl)) hint.textContent = r.name ? 'Got the name. Tap “Find on map” to place the pin.' : 'Short links hide the details. Type the name above, then tap “Find on map”.';
           else hint.textContent = 'Couldn’t read a location from that. Use “Find on map”.';
         });
         setTimeout(() => paste.focus(), 50);
