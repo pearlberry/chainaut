@@ -223,7 +223,6 @@
     // filter UI only matters for the tried/map views
     const showFilters = view !== 'want';
     $('#f-sort').parentElement.hidden = !showFilters;
-    $('#f-tags').hidden = !showFilters;
     renderTagFilter();
 
     const pool = view === 'want' ? want : view === 'tried' ? tried : data.places;
@@ -241,8 +240,13 @@
   }
 
   function renderTagFilter() {
-    $('#f-tags').innerHTML = allTags().map((t) =>
-      `<button class="chip ${filters.tags.has(t) ? 'on' : ''}" data-tag="${esc(t)}">${esc(titleCase(t))}</button>`).join('');
+    const tags = allTags();
+    const sel = tags.filter((t) => filters.tags.has(t));
+    $('#f-tags-label').textContent = !sel.length ? 'All flavors'
+      : sel.length <= 2 ? sel.map(titleCase).join(', ') : `${sel.length} flavors`;
+    $('#f-tags').innerHTML = tags.map((t) =>
+      `<label><input type="checkbox" data-tag="${esc(t)}" ${filters.tags.has(t) ? 'checked' : ''}> ${esc(titleCase(t))}</label>`).join('')
+      + (sel.length ? '<button type="button" class="clear" data-clear>Clear flavors</button>' : '');
   }
 
   function visitBadges(v) {
@@ -644,11 +648,19 @@
   $('#f-sort').addEventListener('change', (e) => { filters.sort = e.target.value; render(); });
   $('#f-min').addEventListener('change', (e) => { filters.min = +e.target.value; render(); });
   $('#f-seasonal').addEventListener('change', (e) => { filters.seasonal = e.target.checked; render(); });
-  $('#f-tags').addEventListener('click', (e) => {
-    const b = e.target.closest('.chip'); if (!b) return;
-    const t = b.dataset.tag;
-    filters.tags.has(t) ? filters.tags.delete(t) : filters.tags.add(t);
+  $('#f-tags').addEventListener('change', (e) => {
+    const t = e.target.dataset.tag; if (!t) return;
+    e.target.checked ? filters.tags.add(t) : filters.tags.delete(t);
     render();
+  });
+  $('#f-tags').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-clear]')) return;
+    filters.tags.clear(); render();
+  });
+  // Close the flavor dropdown when tapping anywhere else.
+  document.addEventListener('click', (e) => {
+    const d = $('#f-tags-wrap');
+    if (d.open && !d.contains(e.target)) d.open = false;
   });
   $('#list').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) showPlace(c.dataset.id); });
   $('#map').addEventListener('click', (e) => { const l = e.target.closest('[data-open]'); if (l) showPlace(l.dataset.open); });

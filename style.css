@@ -59,6 +59,25 @@ body {
 .filter-row select { width: auto; }
 .check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); }
 
+.multi { position: relative; }
+.multi summary {
+  list-style: none; cursor: pointer; font-size: 16px; padding: 9px 34px 9px 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--card); color: var(--ink); white-space: nowrap; position: relative;
+}
+.multi summary::-webkit-details-marker { display: none; }
+.multi summary::after {
+  content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+  border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: rotate(45deg);
+}
+.multi[open] summary { border-color: var(--chai); }
+.multi-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 1000; min-width: 200px; max-height: 300px; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 6px;
+}
+.multi-menu label { display: flex; gap: 8px; align-items: center; padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 15px; }
+.multi-menu label:hover { background: var(--chai-soft); }
+.multi-menu .clear { width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--chai-dark); background: none; border: none; border-top: 1px solid var(--line); margin-top: 4px; padding: 8px; cursor: pointer; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   font: inherit; font-size: 13px; padding: 4px 11px; border-radius: 999px; cursor: pointer;
