@@ -904,7 +904,11 @@
     const b = biasPoint();
     let url = 'https://photon.komoot.io/api/?limit=8&lang=en&q=' + encodeURIComponent(q);
     if (b) url += `&lat=${b.lat}&lon=${b.lng}`;
-    const r = await fetch(url);
+    // Give up after 4 seconds so a slow server never blocks typing.
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    let r;
+    try { r = await fetch(url, { signal: ctl.signal }); } finally { clearTimeout(timer); }
     if (!r.ok) return [];
     let res = (await r.json()).features.map((f) => ({ label: photonLabel(f), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
     if (b) res = res.filter((x) => miles(b, x) < 150); // drop far-away namesakes
@@ -933,7 +937,9 @@
         const res = await suggestAddresses(q);
         if (mine !== oSeq) return;
         oItems = res; oIndex = res.length ? 0 : -1; drawOriginSuggest();
-      } catch { /* keep typing; "set" still works */ }
+      } catch {
+        if (mine === oSeq) $('#origin-hint').textContent = 'suggestions are slow right now, finish typing and press set';
+      }
     }, 300);
   });
   oBox.addEventListener('keydown', (e) => {
@@ -956,8 +962,11 @@
     hideOriginSuggest();
     $('#origin-hint').textContent = 'looking it up…';
     try {
-      let res = await suggestAddresses(q);
-      if (!res.length) res = (await geocode(q)).map((x) => ({ label: x.label.split(',').slice(0, 4).join(','), lat: x.lat, lng: x.lng }));
+      // "set" uses a one-off OpenStreetMap search near your places, then anywhere.
+      const b = biasPoint();
+      const tidy = (xs) => xs.map((x) => ({ label: x.label.split(',').slice(0, 4).join(','), lat: x.lat, lng: x.lng }));
+      let res = b ? tidy(await geocode(q, { lat: b.lat, lng: b.lng })) : [];
+      if (!res.length) res = tidy(await geocode(q));
       if (!res.length) { $('#origin-hint').textContent = 'couldn’t find that, try adding the city'; return; }
       setOrigin({ label: res[0].label, found: res[0].label, lat: res[0].lat, lng: res[0].lng });
     } catch { $('#origin-hint').textContent = 'lookup failed, try again'; }
