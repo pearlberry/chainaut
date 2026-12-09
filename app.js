@@ -138,6 +138,7 @@
   // and the "Name\nAddress\nhttps://maps.app.goo.gl/..." text Google's share sheet produces.
   function parseMapsInput(text) {
     const out = { name: '', address: '', lat: null, lng: null, mapsUrl: '' };
+    text = text.replace(/[\u200B-\u200F\u2060\uFEFF]/g, '');
     const urlMatch = text.match(/https?:\/\/\S+/);
     if (urlMatch) out.mapsUrl = urlMatch[0];
     const before = text.slice(0, urlMatch ? urlMatch.index : text.length).split('\n').map((s) => s.trim()).filter(Boolean);
@@ -146,15 +147,16 @@
     const url = out.mapsUrl;
     if (url) {
       let u; try { u = new URL(url); } catch { u = null; }
-      const d = decodeURIComponent(url);
+      let d; try { d = decodeURIComponent(url.replace(/\+/g, ' ')); } catch { d = url.replace(/\+/g, ' '); }
       const precise = d.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
       const at = d.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
       const ll = precise || at;
       if (ll) { out.lat = +ll[1]; out.lng = +ll[2]; }
       const place = d.match(/\/maps\/place\/([^/@?]+)/);
       if (place) {
-        const parts = place[1].replace(/\+/g, ' ').split(',').map((s) => s.trim());
-        if (!out.name) out.name = parts[0];
+        // The name in the link is the most reliable, so it wins over any share text.
+        const parts = place[1].split(',').map((s) => s.trim());
+        out.name = parts[0];
         if (!out.address && parts.length > 1) out.address = parts.slice(1).join(', ');
       }
       const q = u && (u.searchParams.get('q') || u.searchParams.get('query'));
@@ -172,11 +174,29 @@
   }
 
   // Free geocoding via OpenStreetMap Nominatim (no key; light use only).
-  async function geocode(query) {
-    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0&q=' + encodeURIComponent(query);
+  async function geocode(query, near) {
+    let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0&q=' + encodeURIComponent(query);
+    if (near) {
+      const d = 0.15; // about 10 miles around the pin
+      url += `&bounded=1&viewbox=${near.lng - d},${near.lat + d},${near.lng + d},${near.lat - d}`;
+    }
     const r = await fetch(url, { headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error('Search failed');
     return (await r.json()).map((x) => ({ label: x.display_name, lat: +x.lat, lng: +x.lon, name: x.name }));
+  }
+
+  // Turn a map pin into a street address (and a place name, if OpenStreetMap knows it).
+  async function reverseGeocode(lat, lng) {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`;
+    const r = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('Lookup failed');
+    const x = await r.json();
+    const a = x.address || {};
+    const street = [a.house_number, a.road].filter(Boolean).join(' ');
+    const city = a.city || a.town || a.village || a.suburb || a.hamlet || '';
+    const region = [a.state, a.postcode].filter(Boolean).join(' ');
+    const address = [street, city, region].filter(Boolean).join(', ') || x.display_name || '';
+    return { name: x.name || '', address };
   }
 
   // ---------- Filtering & rendering ----------
@@ -432,15 +452,30 @@
       };
       const paste = $('#paste', root);
       if (paste) {
+        let lookup = 0;
         paste.addEventListener('input', () => {
           const r = parseMapsInput(paste.value);
+          const hint = $('#paste-hint', root);
           p.mapsUrl = r.mapsUrl;
           if (r.name) $('#pname', root).value = r.name;
           if (r.address) $('#paddr', root).value = r.address;
           if (r.lat != null) setLoc(r.lat, r.lng);
-          const hint = $('#paste-hint', root);
-          if (!paste.value.trim()) hint.textContent = '';
-          else if (r.lat != null) hint.textContent = 'Got the location from the link ✓';
+          if (!paste.value.trim()) { hint.textContent = ''; return; }
+          if (r.lat != null) {
+            hint.textContent = r.name ? 'Got the name and location from the link ✓' : 'Got the location from the link ✓';
+            if (!r.address) {
+              const mine = ++lookup;
+              hint.textContent += ' Looking up the address…';
+              reverseGeocode(r.lat, r.lng).then((g) => {
+                if (mine !== lookup) return;
+                if (!$('#paddr', root).value) $('#paddr', root).value = g.address;
+                if (!$('#pname', root).value && g.name) $('#pname', root).value = g.name;
+                hint.textContent = 'Got the name, address and location from the link ✓';
+              }).catch(() => {
+                if (mine === lookup) hint.textContent = 'Got the location from the link ✓ (type the address if you want one)';
+              });
+            }
+          }
           else if (/goo\.gl|g\.co/.test(r.mapsUrl)) hint.textContent = r.name ? 'Got the name. Tap “Find on map” to place the pin.' : 'Short links hide the details. Type the name above, then tap “Find on map”.';
           else hint.textContent = 'Couldn’t read a location from that. Use “Find on map”.';
         });
@@ -452,7 +487,10 @@
         const box = $('#results', root);
         box.innerHTML = '<p class="hint">Searching OpenStreetMap…</p>';
         try {
-          let res = await geocode(q);
+          const near = p.lat != null ? { lat: p.lat, lng: p.lng } : null;
+          let res = near ? await geocode(q, near) : [];
+          if (!res.length && near) res = await geocode($('#pname', root).value, near);
+          if (!res.length) res = await geocode(q);
           if (!res.length && $('#paddr', root).value) res = await geocode($('#paddr', root).value);
           if (!res.length) { box.innerHTML = '<p class="hint">No matches. Try adding the city, or just the street address.</p>'; return; }
           box.innerHTML = res.map((r, i) => `<button type="button" class="result" data-i="${i}">${esc(r.label)}</button>`).join('');
