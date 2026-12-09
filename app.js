@@ -353,9 +353,28 @@
     if (view === 'map') renderMap(list); else renderList(list);
   }
 
+  // Little thermometer in the mascot's style: icy blue, chai-warm, or red-hot.
+  function thermo(temp) {
+    if (!temp) return '';
+    const v = {
+      too_cool: { fill: '#7fb6e0', level: 30, label: 'too cool', extra: '<g stroke="#7fb6e0" stroke-width="1.6" stroke-linecap="round"><path d="M29 7v8M25.5 9l7 4M25.5 13l7-4"/></g>' },
+      just_right: { fill: '#e0a04e', level: 19, label: 'just right', extra: '<path d="M29.5 8.2c-2.6-1.9-3.5-3.2-3.5-4.4 0-1.1.9-1.8 1.8-1.8.7 0 1.3.4 1.7 1 .4-.6 1-1 1.7-1 .9 0 1.8.7 1.8 1.8 0 1.2-.9 2.5-3.5 4.4z" fill="#f4a3a8"/>' },
+      too_hot: { fill: '#e0604f', level: 7, label: 'too hot', extra: '<g fill="none" stroke="#e0604f" stroke-width="1.6" stroke-linecap="round"><path d="M27 15q-2-2.5 0-5t0-5"/><path d="M31.5 15q-2-2.5 0-5t0-5"/></g>' },
+    }[temp];
+    if (!v) return '';
+    return `<span class="thermo" title="${v.label}"><svg viewBox="0 0 36 44" aria-hidden="true">
+      <rect x="9" y="3" width="10" height="28" rx="5" fill="#fffaf2" stroke="#3b2a1e" stroke-width="2.2"/>
+      <rect x="12" y="${v.level}" width="4" height="${32 - v.level}" rx="2" fill="${v.fill}"/>
+      <circle cx="14" cy="35" r="7" fill="${v.fill}" stroke="#3b2a1e" stroke-width="2.2"/>
+      <rect x="12" y="27" width="4" height="6" fill="${v.fill}"/>
+      <circle cx="12" cy="33.5" r="1.6" fill="#fff" opacity=".7"/>
+      <path d="M19 10h3M19 16h3M19 22h3" stroke="#3b2a1e" stroke-width="1.6" stroke-linecap="round"/>
+      ${v.extra}
+    </svg><span class="thermo-label">${v.label}</span></span>`;
+  }
+
   function visitBadges(v) {
     const b = [];
-    if (v.temperature) b.push(`<span class="badge ${v.temperature === 'just_right' ? 'good' : 'bad'}">${TEMP[v.temperature]}</span>`);
     if (v.spice) b.push(`<span class="badge">Spice: ${SPICE[v.spice]}</span>`);
     if (v.sweetness) b.push(`<span class="badge">Sweet: ${SWEET[v.sweetness]}</span>`);
     if (v.flair?.effect && v.flair.effect !== 'neutral') b.push(`<span class="badge ${v.flair.effect === 'adds' ? 'good' : 'bad'}">Flair ${v.flair.effect === 'adds' ? '+' : '−'}${v.flair.note ? ': ' + esc(v.flair.note) : ''}</span>`);
@@ -399,10 +418,10 @@
       return `<article class="card" data-id="${esc(p.id)}">
         ${chaiTop(p)}
         <div class="card-body">
-        <div class="card-head">
-          <h3>${esc(p.name)}</h3>
-          ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>` : '<span class="pill-want">to explore</span>'}
+        <div class="card-side">
+          ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>${thermo(v.temperature)}` : '<span class="pill-want">to explore</span>'}
         </div>
+        <h3>${esc(p.name)}</h3>
         ${p.address ? `<div class="addr">${esc(p.address)}</div>` : ''}
         ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''}</div>
               <div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}visited ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''} · added ${fmtDate(p.addedOn)}</div>
@@ -490,7 +509,7 @@
       <p class="hint">added ${fmtDate(p.addedOn)}</p>
       <div class="visits">${visits.map((v) => `
         <div class="visit">
-          <div class="visit-head"><h4>${esc(v.drink || 'Chai latte')}</h4><span class="score">${fmtScore(visitScore(v))}</span></div>
+          <div class="visit-head"><h4>${esc(v.drink || 'Chai latte')}</h4><span class="visit-side"><span class="score">${fmtScore(visitScore(v))}</span>${thermo(v.temperature)}</span></div>
           <div class="breakdown">visited ${fmtDate(v.date)}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${'★'.repeat(v.flavor || 0)}${'☆'.repeat(4 - (v.flavor || 0))} flavor</div>
           <div class="badges">${visitBadges(v)}</div>
           ${v.notes ? `<div class="notes">${esc(v.notes)}</div>` : ''}

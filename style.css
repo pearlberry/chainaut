@@ -299,3 +299,13 @@ button, select, option, summary, input::placeholder, textarea::placeholder { tex
 .origin-wrap input { width: 100%; }
 .origin-wrap .suggest { min-width: 100%; }
 .origin-wrap .suggest button { font-family: "Nunito", sans-serif; font-weight: 600; }
+
+/* score + thermometer column on the right of each card */
+.card-body { grid-template-columns: 1fr auto; column-gap: 12px; }
+.card-body > * { grid-column: 1; }
+.card-body > .card-side { grid-column: 2; grid-row: 1 / span 6; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.thermo { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
+.thermo svg { width: 24px; height: 30px; display: block; }
+.thermo-label { font-family: var(--display); font-size: 11px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.visit-side { display: inline-flex; align-items: center; gap: 8px; }
+.visit-side .thermo { flex-direction: row; gap: 4px; }
