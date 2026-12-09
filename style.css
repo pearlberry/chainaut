@@ -199,7 +199,7 @@ h2, h3, h4, .tab, .btn, .score, .chip, .multi summary, .field > label, .field > 
 .btn.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--chai-dark); }
 
 .tabs { border-bottom: none; gap: 6px; background: var(--space-soft); padding: 5px; border-radius: 999px; width: fit-content; }
-.tab { border-bottom: none; margin: 0; border-radius: 999px; padding: 8px 16px; font-weight: 500; font-size: 16px; color: #6f5a86; }
+.tab { white-space: nowrap; border-bottom: none; margin: 0; border-radius: 999px; padding: 8px 16px; font-weight: 500; font-size: 16px; color: #6f5a86; }
 .tab.active { background: var(--card); color: var(--chai-dark); box-shadow: 0 1px 4px rgba(90, 60, 120, .15); }
 
 .card { border-radius: var(--radius); border: 2px solid var(--line); box-shadow: 0 4px 0 #efe2d0; transition: transform .15s ease, box-shadow .15s ease; }
@@ -231,5 +231,7 @@ dialog h2 { font-weight: 600; font-size: 24px; color: var(--chai-dark); }
   .brand h1 { font-size: 28px; }
   .tagline { font-size: 13px; }
   .tabs { width: 100%; }
-  .tab { flex: 1; padding: 8px 6px; font-size: 15px; }
+  .tab { flex: 1; padding: 8px 4px; font-size: 15px; }
+  .tab .count { font-size: 12px; }
+  .tagline { max-width: 190px; }
 }
