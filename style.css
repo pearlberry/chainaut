@@ -251,3 +251,4 @@ select:focus, .multi[open] summary { outline: none; border-color: var(--chai); }
 /* ---------- all lowercase, for cuteness ---------- */
 body, dialog, .leaflet-popup-content { text-transform: lowercase; }
 input, textarea, .notes { text-transform: none; }
+button, select, option, summary, input::placeholder, textarea::placeholder { text-transform: lowercase; }
