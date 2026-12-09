@@ -164,8 +164,10 @@
   function parseMapsInput(text) {
     const out = { name: '', address: '', lat: null, lng: null, mapsUrl: '' };
     text = text.replace(/[\u200B-\u200F\u2060\uFEFF]/g, '');
-    const urlMatch = text.match(/https?:\/\/\S+/);
-    if (urlMatch) out.mapsUrl = urlMatch[0];
+    text = text.replace(/&amp;/g, '&');
+    // Accept links with or without https:// (google.com/maps/..., www.google.com/..., maps.app.goo.gl/...).
+    const urlMatch = text.match(/https?:\/\/\S+|(?:www\.)?(?:google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\S*/i);
+    if (urlMatch) out.mapsUrl = /^https?:/i.test(urlMatch[0]) ? urlMatch[0] : 'https://' + urlMatch[0];
     const before = text.slice(0, urlMatch ? urlMatch.index : text.length).split('\n').map((s) => s.trim()).filter(Boolean);
     if (before.length) { out.name = before[0]; out.address = before.slice(1).join(', '); }
 
