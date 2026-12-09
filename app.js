@@ -298,7 +298,7 @@
     $('#f-sort').value = sortKey();
     $('#origin-row').hidden = view === 'map' || sortKey() !== 'distance';
     if (origin && !$('#origin').value) $('#origin').value = origin.label || '';
-    $('#origin-hint').textContent = origin ? '' : 'set a starting point to sort by distance';
+    $('#origin-hint').textContent = !origin ? 'set a starting point to sort by distance' : origin.found ? `📍 measuring from ${origin.found}` : '';
     renderTagFilter();
 
     $('#f-show').hidden = view !== 'map';
@@ -816,7 +816,7 @@
       let res = anchor ? await geocode(q, { lat: anchor.lat, lng: anchor.lng }) : [];
       if (!res.length) res = await geocode(q);
       if (!res.length) { $('#origin-hint').textContent = 'couldn’t find that, try adding the city'; return; }
-      setOrigin({ label: q, lat: res[0].lat, lng: res[0].lng });
+      setOrigin({ label: q, found: res[0].label.split(',').slice(0, 4).join(','), lat: res[0].lat, lng: res[0].lng });
       toast('sorting by distance from ' + q);
     } catch { $('#origin-hint').textContent = 'lookup failed, try again'; }
   };
