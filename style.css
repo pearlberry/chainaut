@@ -398,3 +398,6 @@ dialog h2 .god-pill { font-size: 13px; margin-left: 6px; }
 .tab-god .count { color: #8f6fb3; }
 @media (max-width: 480px) { .tabs { overflow-x: auto; } .tab { flex: 1 0 auto; padding: 8px 9px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .tab-god .god-tab-text { animation: none; } }
+.tabs { scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.card .badge.god-badge { display: none; } /* the card already wears the god tier pill */
