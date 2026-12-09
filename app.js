@@ -237,7 +237,8 @@
       const hay = [p.name, p.address, p.wantNote, ...visits.flatMap((v) => [v.drink, v.notes, ...(v.tags || [])])].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
-    if (view === 'tried') {
+    // Score, seasonal and flavor filters apply to tried places (on the list and the map).
+    if (view === 'tried' || (view === 'map' && visits.length)) {
       if (filters.min && (placeScore(p) ?? 0) < filters.min) return false;
       if (filters.seasonal && !visits.some((v) => v.seasonal)) return false;
       if (filters.tags.size && !visits.some((v) => (v.tags || []).some((t) => filters.tags.has(t.toLowerCase())))) return false;
