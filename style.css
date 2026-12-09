@@ -252,3 +252,9 @@ select:focus, .multi[open] summary { outline: none; border-color: var(--chai); }
 body, dialog, .leaflet-popup-content { text-transform: lowercase; }
 input, textarea, .notes { text-transform: none; }
 button, select, option, summary, input::placeholder, textarea::placeholder { text-transform: lowercase; }
+
+/* map pins + legend */
+.pin svg { filter: drop-shadow(0 2px 2px rgba(59, 42, 30, .35)); display: block; }
+.map-legend { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; font-family: var(--display); font-size: 13px; display: flex; gap: 12px; text-transform: lowercase; }
+.map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.map-legend i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #3b2a1e; display: inline-block; }

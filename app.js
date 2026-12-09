@@ -18,7 +18,7 @@
   let sha = null;              // sha of data file on GitHub, needed to update it
   let view = 'tried';
   let map = null, markers = null;
-  const filters = { q: '', sort: 'score', min: 0, seasonal: false, tags: new Set() };
+  const filters = { show: 'all', q: '', sort: 'score', min: 0, seasonal: false, tags: new Set() };
   let settings = loadSettings();
 
   // ---------- Helpers ----------
@@ -269,7 +269,10 @@
     $('#f-sort').parentElement.hidden = !showFilters;
     renderTagFilter();
 
-    const pool = view === 'want' ? want : view === 'tried' ? tried : data.places;
+    $('#f-show').hidden = view !== 'map';
+    $('#f-sort').hidden = view === 'map';
+    const mapPool = filters.show === 'tried' ? tried : filters.show === 'want' ? want : data.places;
+    const pool = view === 'want' ? want : view === 'tried' ? tried : mapPool;
     const list = sorted(pool.filter(matches));
 
     $('#list').hidden = view === 'map';
@@ -332,6 +335,13 @@
         maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
       markers = L.layerGroup().addTo(map);
+      const legend = L.control({ position: 'bottomleft' });
+      legend.onAdd = () => {
+        const d = L.DomUtil.create('div', 'map-legend');
+        d.innerHTML = '<span><i style="background:#b5651d"></i>tried</span><span><i style="background:#7b4fc9"></i>want to try</span>';
+        return d;
+      };
+      legend.addTo(map);
       map.setView([41.8781, -87.6298], 11);
     }
     setTimeout(() => map.invalidateSize(), 50);
@@ -339,12 +349,14 @@
     const pts = [];
     list.filter((p) => p.lat != null && p.lng != null).forEach((p) => {
       const tried = (p.visits || []).length > 0;
+      const color = tried ? '#b5651d' : '#7b4fc9';
+      const inner = tried
+        ? '<path d="M15 8.5l1.8 4 4.3.4-3.3 2.9 1 4.2-3.8-2.3-3.8 2.3 1-4.2-3.3-2.9 4.3-.4z" fill="#f2b45a"/>'
+        : '<circle cx="15" cy="14" r="5" fill="#fff"/>';
       const icon = L.divIcon({
-        className: '',
-        html: tried
-          ? '<div style="width:26px;height:26px;border-radius:50%;background:#b5651d;border:3px solid #3b2a1e;color:#f2b45a;font-size:13px;line-height:20px;text-align:center;box-shadow:0 2px 0 rgba(59,42,30,.35)">✦</div>'
-          : '<div style="width:22px;height:22px;border-radius:50%;background:#efe6f8;border:3px dashed #8f6fb3;box-shadow:0 2px 0 rgba(59,42,30,.25)"></div>',
-        iconSize: tried ? [26, 26] : [22, 22], iconAnchor: tried ? [13, 13] : [11, 11],
+        className: 'pin',
+        html: `<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-13.5 13-24A13 13 0 0 0 2 15c0 10.5 13 24 13 24z" fill="${color}" stroke="#3b2a1e" stroke-width="2"/>${inner}</svg>`,
+        iconSize: [30, 40], iconAnchor: [15, 39], popupAnchor: [0, -34],
       });
       const m = L.marker([p.lat, p.lng], { icon }).addTo(markers);
       m.bindPopup(`<strong>${esc(p.name)}</strong><br>${tried ? 'Score ' + fmtScore(placeScore(p)) + ' / 4.5' : 'Want to try'}<br><span class="popup-link" data-open="${esc(p.id)}">Details</span>`);
@@ -724,6 +736,7 @@
     render();
   }));
   $('#f-search').addEventListener('input', (e) => { filters.q = e.target.value; render(); });
+  $('#f-show').addEventListener('change', (e) => { filters.show = e.target.value; render(); });
   $('#f-sort').addEventListener('change', (e) => { filters.sort = e.target.value; render(); });
   $('#f-min').addEventListener('change', (e) => { filters.min = +e.target.value; render(); });
   $('#f-seasonal').addEventListener('change', (e) => { filters.seasonal = e.target.checked; render(); });
