@@ -260,9 +260,9 @@ button, select, option, summary, input::placeholder, textarea::placeholder { tex
 .map-legend i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #3b2a1e; display: inline-block; }
 
 /* top-down chai cup beside each card */
-.card { grid-template-columns: 56px 1fr; column-gap: 14px; align-items: start; }
+.card { grid-template-columns: 60px 1fr; column-gap: 14px; align-items: start; }
 .card-body { display: grid; gap: 6px; min-width: 0; }
-.cup { width: 56px; height: 56px; display: block; border-radius: 50%; }
-.cup.photo { background: center / cover no-repeat; border: 6px solid #e8dccb; box-shadow: inset 0 0 0 1.5px rgba(59, 42, 30, .15); }
+.cup { width: 60px; height: 52px; display: block; }
+.cup.photo { width: 52px; border-radius: 50%; background: center / cover no-repeat; border: 6px solid #e8dccb; box-shadow: inset 0 0 0 1.5px rgba(59, 42, 30, .15); }
 .map-legend i.want { background: #efe6f8; border: 1.5px dashed #8f6fb3; }
-@media (max-width: 480px) { .card { grid-template-columns: 44px 1fr; column-gap: 12px; } .cup { width: 44px; height: 44px; } }
+@media (max-width: 480px) { .card { grid-template-columns: 50px 1fr; column-gap: 10px; } .cup { width: 50px; height: 44px; } }

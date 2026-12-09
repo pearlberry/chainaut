@@ -312,20 +312,29 @@
 
   // A top-down cup of chai for each place: the tint and latte art vary by place, so cards are easy to tell apart.
   function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
+  function initials(name) {
+    const skip = new Set(['the', 'a', 'an', 'of', 'and', '&', 'at', 'cafe', 'café']);
+    let words = String(name).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const kept = words.filter((w) => !skip.has(w));
+    if (kept.length) words = kept.length >= 1 ? (words.length <= 4 ? words.filter((w) => !['the', 'a', 'an', 'of', 'and', 'at'].includes(w)) : kept) : words;
+    const letters = words.slice(0, 3).map((w) => w[0]).join('');
+    return letters.length === 1 ? String(name).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toLowerCase() : letters;
+  }
   function chaiTop(p) {
     if (p.photo) return `<div class="cup photo" style="background-image:url('${esc(p.photo)}')"></div>`;
     const h = hash(p.id || p.name);
     const tea = ['#c98a4b', '#b97a3f', '#d49a5e', '#a86b36', '#c4844f'][h % 5];
-    const rim = ['#e8dccb', '#dcd0e6', '#e6d3c4', '#d9e2d6', '#eadbd3'][(h >> 3) % 5];
-    const foam = '#f6e6cf';
-    const arts = [
-      `<path d="M24 31c-6-4.5-8-7.5-8-10.3 0-2.6 2-4.2 4.2-4.2 1.7 0 3 .9 3.8 2.3.8-1.4 2.1-2.3 3.8-2.3 2.2 0 4.2 1.6 4.2 4.2 0 2.8-2 5.8-8 10.3z" fill="${foam}"/>`,
-      `<g fill="none" stroke="${foam}" stroke-width="2.4" stroke-linecap="round"><path d="M24 33V14"/><path d="M18 17q6 3 12 0M17 21.5q7 3.5 14 0M17.5 26q6.5 3.5 13 0M19.5 30q4.5 2.5 9 0"/></g>`,
-      `<path d="M24 24m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M24 24m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" fill="none" stroke="${foam}" stroke-width="2.2"/>`,
-      `<g fill="${foam}"><circle cx="24" cy="24" r="5"/><circle cx="16" cy="19" r="1.6"/><circle cx="31" cy="17" r="1.3"/><circle cx="30" cy="31" r="1.7"/><circle cx="17" cy="30" r="1.2"/></g>`,
-      `<path d="M24 16l1.9 5.4 5.6.2-4.4 3.5 1.6 5.4L24 27.4l-4.7 3.1 1.6-5.4-4.4-3.5 5.6-.2z" fill="${foam}"/>`,
-    ];
-    return `<svg class="cup" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="${rim}"/><circle cx="24" cy="24" r="16.5" fill="${tea}"/><circle cx="24" cy="24" r="16.5" fill="none" stroke="#3b2a1e" stroke-opacity=".12" stroke-width="2"/>${arts[(h >> 6) % arts.length]}<circle cx="24" cy="24" r="22" fill="none" stroke="#3b2a1e" stroke-opacity=".18" stroke-width="1.5"/></svg>`;
+    const band = ['#b5651d', '#c9a6e8', '#f2b45a', '#8fb38a', '#f4a3a8'][(h >> 3) % 5];
+    const ini = esc(initials(p.name));
+    const size = ini.length >= 3 ? 11 : 13.5;
+    return `<svg class="cup" viewBox="0 0 60 52" aria-hidden="true">
+      <path d="M46 20h5.5a5 5 0 0 1 0 12H46" fill="#fffaf2" stroke="#3b2a1e" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="26" cy="26" r="23" fill="#fffaf2" stroke="#3b2a1e" stroke-width="2.6"/>
+      <circle cx="26" cy="26" r="19.5" fill="none" stroke="${band}" stroke-width="3"/>
+      <circle cx="26" cy="26" r="16" fill="${tea}" stroke="#3b2a1e" stroke-width="1.6"/>
+      <ellipse cx="21" cy="20" rx="6" ry="2.4" fill="#e3b07a" opacity=".7" transform="rotate(-25 21 20)"/>
+      <text x="26" y="26" dy=".36em" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-weight="700" font-size="${size}" fill="#fffaf2">${ini}</text>
+    </svg>`;
   }
 
   function renderList(list) {
