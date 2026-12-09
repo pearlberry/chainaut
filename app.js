@@ -18,7 +18,16 @@
   let sha = null;              // sha of data file on GitHub, needed to update it
   let view = 'tried';
   let map = null, markers = null;
-  const filters = { show: 'all', q: '', sort: 'score', min: 0, seasonal: false, tags: new Set() };
+  // Each list keeps its own sort: want to try starts newest-added first, tried starts best score first.
+  const sorts = { want: { key: 'added', dir: 'desc' }, tried: { key: 'score', dir: 'desc' } };
+  const SORTS = [
+    { key: 'name', label: 'name', first: 'asc' },
+    { key: 'added', label: 'date added', first: 'desc' },
+    { key: 'price', label: 'price', first: 'asc', tried: true },
+    { key: 'score', label: 'score', first: 'desc', tried: true },
+    { key: 'distance', label: 'distance', first: 'asc' },
+  ];
+  const filters = { show: 'all', q: '', min: 0, seasonal: false, tags: new Set() };
   let settings = loadSettings();
   let origin = (() => { try { return JSON.parse(localStorage.getItem('chainaut.origin')); } catch { return null; } })();
 
@@ -279,20 +288,33 @@
   }
   const distTo = (p) => (origin && p.lat != null ? miles(origin, p) : null);
   const fmtMiles = (m) => (m < 0.1 ? 'right here' : `${m < 10 ? m.toFixed(1) : Math.round(m)} mi away`);
-  const sortKey = () => (view === 'want' && ['score', 'recent', 'price'].includes(filters.sort) ? 'added_desc' : filters.sort);
+  const curSort = () => sorts[view === 'want' ? 'want' : 'tried'];
+  const sortKey = () => curSort().key;
 
   function sorted(list) {
-    const by = {
-      added_desc: (a, b) => (b.addedOn || '').localeCompare(a.addedOn || '') || a.name.localeCompare(b.name),
-      added_asc: (a, b) => (a.addedOn || '').localeCompare(b.addedOn || '') || a.name.localeCompare(b.name),
-      distance: (a, b) => (distTo(a) ?? 1e9) - (distTo(b) ?? 1e9),
-      score: (a, b) => (placeScore(b) ?? -1) - (placeScore(a) ?? -1),
-      recent: (a, b) => ((latestVisit(b)?.date || b.addedOn || '')).localeCompare(latestVisit(a)?.date || a.addedOn || ''),
+    const { key, dir } = curSort();
+    const asc = {
       name: (a, b) => a.name.localeCompare(b.name),
+      added: (a, b) => (a.addedOn || '').localeCompare(b.addedOn || ''),
       price: (a, b) => (minPrice(a) ?? 1e9) - (minPrice(b) ?? 1e9),
-    }[sortKey()];
-    return [...list].sort(by);
+      score: (a, b) => (placeScore(a) ?? -1) - (placeScore(b) ?? -1),
+      distance: (a, b) => (distTo(a) ?? 1e9) - (distTo(b) ?? 1e9),
+    }[key];
+    const sign = dir === 'asc' ? 1 : -1;
+    // Places missing the value (no price, no pin) always sink to the bottom.
+    const missing = (p) => (key === 'price' && minPrice(p) == null) || (key === 'distance' && distTo(p) == null) || (key === 'score' && placeScore(p) == null);
+    return [...list].sort((a, b) => (missing(a) - missing(b)) || sign * asc(a, b) || a.name.localeCompare(b.name));
   }
+
+  function renderSortBar() {
+    const { key, dir } = curSort();
+    $('#sort-bar').hidden = view === 'map';
+    $('#sort-bar').innerHTML = '<span class="sort-label">sort</span>' + SORTS
+      .filter((s) => !(s.tried && view === 'want'))
+      .map((s) => `<button type="button" class="sort-opt ${s.key === key ? 'on' : ''}" data-sort="${s.key}" aria-pressed="${s.key === key}">${s.label}${s.key === key ? `<span class="arrow">${dir === 'asc' ? '↑' : '↓'}</span>` : ''}</button>`)
+      .join('');
+  }
+
   const minPrice = (p) => { const ps = (p.visits || []).map((v) => v.price).filter((x) => x != null && x !== ''); return ps.length ? Math.min(...ps) : null; };
 
   function render() {
@@ -308,14 +330,12 @@
     const triedOnly = view === 'want';
     $('#f-min').hidden = triedOnly;
     $('#f-seasonal-wrap').hidden = triedOnly;
-    $$('#f-sort [data-tried]').forEach((o) => { o.hidden = triedOnly; o.disabled = triedOnly; });
-    $('#f-sort').value = sortKey();
+    renderSortBar();
     $('#origin-row').hidden = view === 'map' || sortKey() !== 'distance';
     if (origin && !$('#origin').value) $('#origin').value = origin.label || '';
     $('#origin-hint').textContent = !origin ? 'set a starting point to sort by distance' : origin.found ? `📍 measuring from ${origin.found}` : '';
 
     $('#f-show').hidden = view !== 'map';
-    $('#f-sort').hidden = view === 'map';
     const mapPool = filters.show === 'tried' ? tried : filters.show === 'want' ? want : data.places;
     const pool = view === 'want' ? want : view === 'tried' ? tried : mapPool;
     const list = sorted(pool.filter(matches));
@@ -857,7 +877,13 @@
   sug.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applySuggestion(+b.dataset.i); });
   search.addEventListener('blur', () => setTimeout(hideSuggestions, 100));
   $('#f-show').addEventListener('change', (e) => { filters.show = e.target.value; render(); });
-  $('#f-sort').addEventListener('change', (e) => { filters.sort = e.target.value; render(); });
+  $('#sort-bar').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sort]'); if (!b) return;
+    const s = curSort();
+    if (s.key === b.dataset.sort) s.dir = s.dir === 'asc' ? 'desc' : 'asc';
+    else { s.key = b.dataset.sort; s.dir = SORTS.find((x) => x.key === s.key).first; }
+    render();
+  });
   const setOrigin = (o) => {
     origin = o;
     localStorage.setItem('chainaut.origin', JSON.stringify(o));

@@ -283,3 +283,14 @@ button, select, option, summary, input::placeholder, textarea::placeholder { tex
   background: none; border: none; border-radius: 6px; padding: 7px 10px; cursor: pointer; text-transform: lowercase;
 }
 .suggest button.on, .suggest button:hover { background: var(--chai-soft); }
+
+/* sort bar: clickable column-style options */
+.sort-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: -2px; }
+.sort-label { font-size: 13px; color: var(--muted); margin-right: 6px; }
+.sort-opt {
+  font-family: var(--display); font-weight: 500; font-size: 15px; color: var(--muted); text-transform: lowercase;
+  background: none; border: none; border-radius: 8px; padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+}
+.sort-opt:hover { background: var(--chai-soft); color: var(--ink); }
+.sort-opt.on { background: var(--card); color: var(--chai-dark); font-weight: 600; box-shadow: 0 0 0 1.5px var(--line); }
+.sort-opt .arrow { font-size: 14px; }
