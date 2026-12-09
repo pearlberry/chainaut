@@ -109,6 +109,17 @@
       "lng": -93.3084885,
       "mapsUrl": "https://www.google.com/maps/place/Cuppa+Java/@44.9734908,-93.3110634,17z/data=!3m1!4b1!4m6!3m5!1s0x52b333190612ffcd:0xa7ebf59ca79b65e3!8m2!3d44.973487!4d-93.3084885!16s%2Fg%2F1tcw37vz?entry=ttu&g_ep=EgoyMDI2MTIwNy4wIKXMDSoASAFQAw%3D%3D",
       "wantNote": "reddit"
+    },
+    {
+      "id": "p_mxgpzblyuc24",
+      "addedOn": "2026-12-09",
+      "visits": [],
+      "name": "Mim's Cafe",
+      "address": "1437 North Cleveland Avenue, Saint Paul, Minnesota 55108",
+      "lat": 44.9843514,
+      "lng": -93.1874949,
+      "mapsUrl": "https://www.google.com/maps/place/Mim's+Cafe/@44.9843552,-93.1900698,16z/data=!3m1!4b1!4m6!3m5!1s0x52b32c84c0ad25c9:0x3ad8766569972b01!8m2!3d44.9843514!4d-93.1874949!16s%2Fg%2F1tg9sb89?entry=ttu&g_ep=EgoyMDI2MTIwNy4wIKXMDSoASAFQAw%3D%3D",
+      "wantNote": "reddit"
     }
   ]
 }
