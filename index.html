@@ -3,17 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Chainaut · a chai latte journey</title>
+  <title>Chainaut · exploring the chai-verse</title>
   <meta name="description" content="Chai lattes, discovered, tried and rated.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+  <link rel="icon" href="mascot.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <h1>Chainaut</h1>
-      <p class="tagline">a chai latte journey</p>
+      <img class="mascot" src="mascot.svg" alt="" width="64" height="64">
+      <div>
+        <h1>Chainaut</h1>
+        <p class="tagline">exploring the chai-verse, one latte at a time</p>
+      </div>
     </div>
     <div class="top-actions">
       <button id="btn-add" class="btn primary owner-only" hidden>+ Add place</button>
@@ -53,7 +59,7 @@
   <main>
     <div id="list" class="list"></div>
     <div id="map" class="map" hidden></div>
-    <p id="empty" class="empty" hidden></p>
+    <div id="empty" class="empty" hidden><img src="mascot.svg" alt="" width="120" height="120" class="mascot float"><p id="empty-text"></p></div>
   </main>
 
   <footer class="foot">

@@ -232,9 +232,11 @@
     $('#map').hidden = view !== 'map';
     const empty = $('#empty');
     empty.hidden = list.length > 0 || view === 'map';
-    empty.textContent = data.places.length === 0
-      ? (isOwner() ? 'No places yet. Tap “+ Add place” to start your journey.' : 'No lattes logged yet.')
-      : view === 'want' ? 'Nothing on the want-to-try list.' : 'No lattes match these filters.';
+    $('#empty-text').innerHTML = data.places.length === 0
+      ? (isOwner() ? '<strong>Houston, we have no lattes.</strong><br>Tap “+ Add place” to launch your first mission.' : '<strong>Houston, we have no lattes.</strong><br>Check back after the first mission.')
+      : view === 'want' ? '<strong>No destinations charted.</strong><br>Add a place you’re curious about.'
+      : view === 'tried' && !tried.length ? '<strong>No lattes tasted yet.</strong><br>Rate one from your want-to-try list.'
+      : '<strong>Nothing in this orbit.</strong><br>Try loosening the filters.';
 
     if (view === 'map') renderMap(list); else renderList(list);
   }
@@ -268,7 +270,7 @@
       return `<article class="card" data-id="${esc(p.id)}">
         <div class="card-head">
           <h3>${esc(p.name)}</h3>
-          ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>` : ''}
+          ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>` : '<span class="pill-want">to explore</span>'}
         </div>
         ${p.address ? `<div class="addr">${esc(p.address)}</div>` : ''}
         ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''}</div>
@@ -295,8 +297,10 @@
       const tried = (p.visits || []).length > 0;
       const icon = L.divIcon({
         className: '',
-        html: `<div style="background:${tried ? '#b5651d' : '#fff'};border:3px solid #b5651d;width:18px;height:18px;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.3)"></div>`,
-        iconSize: [18, 18], iconAnchor: [9, 9],
+        html: tried
+          ? '<div style="width:26px;height:26px;border-radius:50%;background:#b5651d;border:3px solid #3b2a1e;color:#f2b45a;font-size:13px;line-height:20px;text-align:center;box-shadow:0 2px 0 rgba(59,42,30,.35)">✦</div>'
+          : '<div style="width:22px;height:22px;border-radius:50%;background:#efe6f8;border:3px dashed #8f6fb3;box-shadow:0 2px 0 rgba(59,42,30,.25)"></div>',
+        iconSize: tried ? [26, 26] : [22, 22], iconAnchor: tried ? [13, 13] : [11, 11],
       });
       const m = L.marker([p.lat, p.lng], { icon }).addTo(markers);
       m.bindPopup(`<strong>${esc(p.name)}</strong><br>${tried ? 'Score ' + fmtScore(placeScore(p)) + ' / 4.5' : 'Want to try'}<br><span class="popup-link" data-open="${esc(p.id)}">Details</span>`);

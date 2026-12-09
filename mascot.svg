@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="A cup of chai wearing an astronaut helmet">
+  <!-- sparkles -->
+  <g fill="#f2b45a">
+    <path d="M22 34 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z"/>
+    <path d="M136 22 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
+    <path d="M140 104 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z"/>
+  </g>
+  <circle cx="30" cy="112" r="2.5" fill="#c9a6e8"/>
+  <circle cx="122" cy="58" r="2" fill="#c9a6e8"/>
+
+  <!-- antenna -->
+  <line x1="80" y1="24" x2="80" y2="11" stroke="#3b2a1e" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="80" cy="9" r="4.5" fill="#e8607a" stroke="#3b2a1e" stroke-width="2.5"/>
+
+  <!-- stubby arms -->
+  <path d="M42 104 q-16 -4 -20 -18" fill="none" stroke="#3b2a1e" stroke-width="11" stroke-linecap="round"/>
+  <path d="M42 104 q-16 -4 -20 -18" fill="none" stroke="#fffaf2" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="22" cy="85" r="6.5" fill="#b5651d" stroke="#3b2a1e" stroke-width="2.5"/>
+
+  <!-- handle -->
+  <path d="M112 92 c20 0 22 28 0 28" fill="none" stroke="#3b2a1e" stroke-width="13" stroke-linecap="round"/>
+  <path d="M112 92 c20 0 22 28 0 28" fill="none" stroke="#fffaf2" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- mug body (the suit) -->
+  <path d="M44 76 h72 l-5 62 q-1 10 -11 10 h-40 q-10 0 -11 -10z" fill="#fffaf2" stroke="#3b2a1e" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- suit stripe + badge -->
+  <path d="M47 128 h66" stroke="#b5651d" stroke-width="6"/>
+  <circle cx="80" cy="139" r="5.5" fill="#f2b45a" stroke="#3b2a1e" stroke-width="2"/>
+  <path d="M80 135.7 l1.1 2.4 2.5 .3 -1.9 1.7 .5 2.5 -2.2 -1.3 -2.2 1.3 .5 -2.5 -1.9 -1.7 2.5 -.3z" fill="#fffaf2"/>
+
+  <!-- face -->
+  <circle cx="68" cy="102" r="4" fill="#3b2a1e"/>
+  <circle cx="90" cy="102" r="4" fill="#3b2a1e"/>
+  <circle cx="69.3" cy="100.6" r="1.3" fill="#fff"/>
+  <circle cx="91.3" cy="100.6" r="1.3" fill="#fff"/>
+  <ellipse cx="60" cy="111" rx="5" ry="3" fill="#f4a3a8" opacity=".8"/>
+  <ellipse cx="98" cy="111" rx="5" ry="3" fill="#f4a3a8" opacity=".8"/>
+  <path d="M74 109 q5 5 10 0" fill="none" stroke="#3b2a1e" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- helmet collar -->
+  <rect x="38" y="70" width="84" height="12" rx="6" fill="#d9cfe8" stroke="#3b2a1e" stroke-width="3"/>
+
+  <!-- chai inside the helmet -->
+  <ellipse cx="80" cy="70" rx="34" ry="7" fill="#c98a4b"/>
+  <ellipse cx="74" cy="68.5" rx="12" ry="2.5" fill="#e3b07a"/>
+  <!-- steam -->
+  <path d="M72 60 q-6 -8 0 -14 q6 -6 0 -14" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M88 60 q-6 -8 0 -14 q6 -6 0 -12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- glass dome -->
+  <path d="M40 72 a40 48 0 0 1 80 0" fill="#bfe3f5" fill-opacity=".35" stroke="#3b2a1e" stroke-width="3.5"/>
+  <path d="M52 52 a30 34 0 0 1 22 -24" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".9"/>
+  <circle cx="50" cy="60" r="2.5" fill="#fff" opacity=".9"/>
+</svg>
