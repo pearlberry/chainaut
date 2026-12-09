@@ -309,3 +309,80 @@ button, select, option, summary, input::placeholder, textarea::placeholder { tex
 .thermo-label { font-family: var(--display); font-size: 11px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .visit-side { display: inline-flex; align-items: center; gap: 8px; }
 .visit-side .thermo { flex-direction: row; gap: 4px; }
+
+/* ---------- god tier ---------- */
+@property --ang { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.card.god {
+  position: relative; overflow: hidden; border: 2.5px solid transparent;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(201, 166, 232, .22), transparent 55%) padding-box,
+    radial-gradient(100% 120% at 0% 100%, rgba(242, 180, 90, .18), transparent 55%) padding-box,
+    linear-gradient(var(--card), var(--card)) padding-box,
+    conic-gradient(from var(--ang), #f2b45a, #f4a3a8, #c9a6e8, #8fd3f4, #f2b45a) border-box;
+  box-shadow: 0 4px 0 #ecd9c1, 0 10px 30px -8px rgba(143, 111, 179, .45), 0 0 22px -6px rgba(242, 180, 90, .55);
+  animation: god-spin 6s linear infinite;
+}
+.card.god:hover { transform: translateY(-3px); }
+@keyframes god-spin { to { --ang: 360deg; } }
+.god-stars {
+  position: absolute; inset: 0; pointer-events: none; opacity: .9;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 22%, #f2b45a 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 38% 78%, #c9a6e8 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 64% 18%, #f2b45a 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 82% 64%, #f4a3a8 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 92% 30%, #c9a6e8 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 54% 50%, #f2b45a 50%, transparent 51%);
+  animation: twinkle 3.2s ease-in-out infinite alternate;
+}
+@keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+.card.god > *:not(.god-stars) { position: relative; }
+
+.cup-wrap { position: relative; width: 60px; height: 52px; }
+.orbit {
+  position: absolute; left: -4px; top: -4px; width: 60px; height: 60px; border-radius: 50%;
+  border: 1.5px dashed rgba(143, 111, 179, .55); animation: orbit 7s linear infinite;
+}
+.orbit i {
+  position: absolute; top: -5px; left: calc(50% - 4.5px); width: 9px; height: 9px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3d6, #f2b45a 60%, #b5651d);
+  box-shadow: 0 0 8px #f2b45a;
+}
+@keyframes orbit { to { transform: rotate(360deg); } }
+
+.god-pill {
+  display: inline-block; font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: .3px;
+  padding: 3px 10px; border-radius: 999px; color: #fffaf2; white-space: nowrap; vertical-align: middle;
+  background: linear-gradient(100deg, #b5651d, #f2b45a 30%, #fff3d6 45%, #f2b45a 60%, #8f6fb3);
+  background-size: 250% 100%; animation: shimmer 3s ease-in-out infinite;
+  box-shadow: 0 2px 8px -2px rgba(181, 101, 29, .6); text-shadow: 0 1px 1px rgba(59, 42, 30, .35);
+}
+dialog h2 .god-pill { font-size: 13px; margin-left: 6px; }
+@keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+.badge.god-badge { background: linear-gradient(90deg, #fbe3c4, #efe6f8); color: #8a4b00; }
+
+.god-toggle {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+  padding: 12px 14px; border-radius: 16px; border: 2px dashed #d9c3ee; background: var(--card); color: var(--ink);
+  font: inherit; transition: transform .15s ease;
+}
+.god-toggle strong { display: block; font-family: var(--display); font-size: 17px; font-weight: 600; }
+.god-toggle small { display: block; color: var(--muted); font-size: 13px; }
+.god-toggle-star { font-size: 26px; color: #d9c3ee; transition: transform .3s ease, color .3s ease; }
+.god-toggle.on {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--card), var(--card)) padding-box, conic-gradient(from var(--ang), #f2b45a, #f4a3a8, #c9a6e8, #8fd3f4, #f2b45a) border-box;
+  animation: god-spin 4s linear infinite; box-shadow: 0 0 18px -4px rgba(242, 180, 90, .7);
+}
+.god-toggle.on .god-toggle-star { color: #f2b45a; transform: rotate(72deg) scale(1.15); text-shadow: 0 0 10px #f2b45a; }
+.god-toggle.burst { animation: god-spin 4s linear infinite, pop .35s ease; }
+@keyframes pop { 50% { transform: scale(1.04); } }
+
+@media (max-width: 480px) {
+  .cup-wrap { width: 50px; height: 44px; }
+  .orbit { left: -3px; top: -3px; width: 50px; height: 50px; }
+  .god-pill { font-size: 11px; padding: 2px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.god, .orbit, .god-pill, .god-stars, .god-toggle.on { animation: none; }
+}

@@ -291,6 +291,8 @@
   const curSort = () => sorts[view === 'want' ? 'want' : 'tried'];
   const sortKey = () => curSort().key;
 
+  const isGod = (p) => (p.visits || []).some((v) => v.godTier);
+
   function sorted(list) {
     const { key, dir } = curSort();
     const asc = {
@@ -303,7 +305,8 @@
     const sign = dir === 'asc' ? 1 : -1;
     // Places missing the value (no price, no pin) always sink to the bottom.
     const missing = (p) => (key === 'price' && minPrice(p) == null) || (key === 'distance' && distTo(p) == null) || (key === 'score' && placeScore(p) == null);
-    return [...list].sort((a, b) => (missing(a) - missing(b)) || sign * asc(a, b) || a.name.localeCompare(b.name));
+    const pin = (p) => (view === 'tried' && isGod(p) ? 0 : 1); // god tier always floats to the top
+    return [...list].sort((a, b) => (pin(a) - pin(b)) || (missing(a) - missing(b)) || sign * asc(a, b) || a.name.localeCompare(b.name));
   }
 
   function renderSortBar() {
@@ -378,6 +381,7 @@
     if (v.spice) b.push(`<span class="badge">Spice: ${SPICE[v.spice]}</span>`);
     if (v.sweetness) b.push(`<span class="badge">Sweet: ${SWEET[v.sweetness]}</span>`);
     if (v.flair?.effect && v.flair.effect !== 'neutral') b.push(`<span class="badge ${v.flair.effect === 'adds' ? 'good' : 'bad'}">Flair ${v.flair.effect === 'adds' ? '+' : '−'}${v.flair.note ? ': ' + esc(v.flair.note) : ''}</span>`);
+    if (v.godTier) b.push('<span class="badge god-badge">✦ god tier</span>');
     if (v.seasonal) b.push('<span class="badge seasonal">Seasonal</span>');
     (v.tags || []).forEach((t) => b.push(`<span class="badge">${esc(titleCase(t))}</span>`));
     return b.join('');
@@ -415,10 +419,13 @@
       const v = latestVisit(p);
       const n = (p.visits || []).length;
       const score = placeScore(p);
-      return `<article class="card" data-id="${esc(p.id)}">
-        ${chaiTop(p)}
+      const god = isGod(p);
+      return `<article class="card${god ? ' god' : ''}" data-id="${esc(p.id)}">
+        ${god ? '<span class="god-stars" aria-hidden="true"></span>' : ''}
+        <div class="cup-wrap">${chaiTop(p)}${god ? '<span class="orbit" aria-hidden="true"><i></i></span>' : ''}</div>
         <div class="card-body">
         <div class="card-side">
+          ${god ? '<span class="god-pill">✦ god tier</span>' : ''}
           ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>${thermo(v.temperature)}` : '<span class="pill-want">to explore</span>'}
         </div>
         <h3>${esc(p.name)}</h3>
@@ -454,10 +461,12 @@
     const pts = [];
     list.filter((p) => p.lat != null && p.lng != null).forEach((p) => {
       const tried = (p.visits || []).length > 0;
+      const god = isGod(p);
       const icon = L.divIcon({
         className: '',
         html: tried
-          ? '<div style="width:26px;height:26px;border-radius:50%;background:#b5651d;border:3px solid #3b2a1e;color:#f2b45a;font-size:13px;line-height:20px;text-align:center;box-shadow:0 2px 0 rgba(59,42,30,.35)">✦</div>'
+          ? god ? '<div style="width:30px;height:30px;border-radius:50%;background:#f2b45a;border:3px solid #3b2a1e;color:#fffaf2;font-size:15px;line-height:24px;text-align:center;box-shadow:0 0 0 4px rgba(201,166,232,.6),0 0 14px #f2b45a">✦</div>'
+          : '<div style="width:26px;height:26px;border-radius:50%;background:#b5651d;border:3px solid #3b2a1e;color:#f2b45a;font-size:13px;line-height:20px;text-align:center;box-shadow:0 2px 0 rgba(59,42,30,.35)">✦</div>'
           : '<div style="width:22px;height:22px;border-radius:50%;background:#efe6f8;border:3px dashed #8f6fb3;box-shadow:0 2px 0 rgba(59,42,30,.25)"></div>',
         iconSize: tried ? [26, 26] : [22, 22], iconAnchor: tried ? [13, 13] : [11, 11], popupAnchor: [0, -12],
       });
@@ -503,7 +512,7 @@
     if (!p) return;
     const visits = [...(p.visits || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     openModal(`
-      <h2>${esc(p.name)}</h2>
+      <h2>${esc(p.name)}${isGod(p) ? ' <span class="god-pill">✦ god tier</span>' : ''}</h2>
       <p class="sub">${esc(p.address || '')}${p.mapsUrl ? ` · <a href="${esc(p.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</p>
       ${visits.length ? `<div class="score-preview"><span>Average latte score across ${visits.length} visit${visits.length > 1 ? 's' : ''}</span><strong>${fmtScore(placeScore(p))}</strong></div>` : `<p class="hint">On the want-to-try list${p.wantNote ? ': ' + esc(p.wantNote) : '.'}</p>`}
       <p class="hint">added ${fmtDate(p.addedOn)}</p>
@@ -713,6 +722,9 @@
           <div class="chips" id="vtags">${knownTags.map((t) => `<button type="button" class="chip ${tags.has(t) ? 'on' : ''}" data-tag="${esc(t)}">${esc(titleCase(t))}</button>`).join('')}</div>
           <div class="actions" style="justify-content:flex-start"><input type="text" id="vtag-new" placeholder="Add your own (e.g. rose)" style="flex:1"><button type="button" class="btn small" id="vtag-add">Add</button></div>
         </div>
+        <button type="button" class="god-toggle ${v.godTier ? 'on' : ''}" id="vgod" aria-pressed="${v.godTier ? 'true' : 'false'}">
+          <span class="god-toggle-star">✦</span><span><strong>god tier</strong><small>a transcendent latte. pins it to the top of tried.</small></span>
+        </button>
         <label class="check" style="font-size:15px;color:var(--ink)"><input type="checkbox" id="vseasonal" ${v.seasonal ? 'checked' : ''}> Seasonal / limited-time drink</label>
         <div class="field"><label for="vnotes">Notes</label><textarea id="vnotes" placeholder="Your review…">${esc(v.notes)}</textarea></div>
 
@@ -739,6 +751,7 @@
           flair: { effect: segVal(root, 'flair') || 'neutral', note: $('#vflair', root).value.trim() },
           tags: [...tags],
           seasonal: $('#vseasonal', root).checked,
+          godTier: $('#vgod', root).classList.contains('on'),
           notes: $('#vnotes', root).value.trim(),
         };
       };
@@ -754,6 +767,12 @@
         $('#breakdown', root).textContent = 'Latte score: ' + parts.join(' ');
       };
       wireSegs(root, updatePreview);
+      $('#vgod', root).addEventListener('click', (e) => {
+        const b = e.currentTarget;
+        b.classList.toggle('on');
+        b.setAttribute('aria-pressed', String(b.classList.contains('on')));
+        if (b.classList.contains('on')) { b.classList.remove('burst'); void b.offsetWidth; b.classList.add('burst'); }
+      });
       $('#stars', root).addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;
         const n = +b.dataset.n;
