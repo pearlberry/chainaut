@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <header class="top">
@@ -54,7 +54,10 @@
       <label class="check" id="f-seasonal-wrap"><input type="checkbox" id="f-seasonal"> Seasonal only</label>
     </div>
     <div class="origin-row" id="origin-row" hidden>
-      <input type="text" id="origin" placeholder="enter an address or neighborhood" autocomplete="street-address">
+      <div class="search-wrap origin-wrap">
+        <input type="text" id="origin" placeholder="start typing an address" autocomplete="off" spellcheck="false">
+        <div class="suggest" id="origin-suggest" role="listbox" hidden></div>
+      </div>
       <button type="button" class="btn small" id="origin-go">set</button>
       <button type="button" class="btn small ghost" id="origin-me">📍 use my location</button>
       <span class="hint" id="origin-hint"></span>
@@ -82,6 +85,6 @@
   <div id="toast" class="toast" hidden></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

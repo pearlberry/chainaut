@@ -333,7 +333,7 @@
     renderSortBar();
     $('#origin-row').hidden = view === 'map' || sortKey() !== 'distance';
     if (origin && !$('#origin').value) $('#origin').value = origin.label || '';
-    $('#origin-hint').textContent = !origin ? 'set a starting point to sort by distance' : origin.found ? `📍 measuring from ${origin.found}` : '';
+    $('#origin-hint').textContent = !origin ? 'set a starting point to sort by distance' : origin.current ? '📍 using your current location · nearest first' : '📍 nearest first';
 
     $('#f-show').hidden = view !== 'map';
     const mapPool = filters.show === 'tried' ? tried : filters.show === 'want' ? want : data.places;
@@ -888,31 +888,93 @@
     origin = o;
     localStorage.setItem('chainaut.origin', JSON.stringify(o));
     $('#origin').value = o.label;
+    curSort().key = 'distance'; curSort().dir = 'asc'; // nearest first
     render();
   };
+
+  // Free address autosuggest from Photon (OpenStreetMap data), biased toward your area.
+  const biasPoint = () => origin || data.places.find((x) => x.lat != null) || null;
+  function photonLabel(f) {
+    const p = f.properties || {};
+    const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+    const head = p.name && p.name !== street ? p.name : '';
+    return [head, street, p.city || p.town || p.district, p.state].filter(Boolean).join(', ');
+  }
+  async function suggestAddresses(q) {
+    const b = biasPoint();
+    let url = 'https://photon.komoot.io/api/?limit=8&lang=en&q=' + encodeURIComponent(q);
+    if (b) url += `&lat=${b.lat}&lon=${b.lng}`;
+    const r = await fetch(url);
+    if (!r.ok) return [];
+    let res = (await r.json()).features.map((f) => ({ label: photonLabel(f), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+    if (b) res = res.filter((x) => miles(b, x) < 150); // drop far-away namesakes
+    const seen = new Set();
+    return res.filter((x) => x.label && !seen.has(x.label) && seen.add(x.label)).slice(0, 5);
+  }
+  const oBox = $('#origin'), oSug = $('#origin-suggest');
+  let oItems = [], oIndex = -1, oTimer = null, oSeq = 0;
+  function drawOriginSuggest() {
+    oSug.innerHTML = oItems.map((s, i) => `<button type="button" role="option" class="${i === oIndex ? 'on' : ''}" data-i="${i}">${esc(s.label)}</button>`).join('');
+    oSug.hidden = !oItems.length;
+  }
+  function hideOriginSuggest() { oItems = []; oIndex = -1; oSug.hidden = true; }
+  function pickOrigin(i) {
+    const s = oItems[i]; if (!s) return;
+    hideOriginSuggest();
+    setOrigin({ label: s.label, found: s.label, lat: s.lat, lng: s.lng });
+  }
+  oBox.addEventListener('input', () => {
+    clearTimeout(oTimer);
+    const q = oBox.value.trim();
+    if (q.length < 3) { hideOriginSuggest(); return; }
+    oTimer = setTimeout(async () => {
+      const mine = ++oSeq;
+      try {
+        const res = await suggestAddresses(q);
+        if (mine !== oSeq) return;
+        oItems = res; oIndex = res.length ? 0 : -1; drawOriginSuggest();
+      } catch { /* keep typing; "set" still works */ }
+    }, 300);
+  });
+  oBox.addEventListener('keydown', (e) => {
+    if (!oSug.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      oIndex = (oIndex + (e.key === 'ArrowDown' ? 1 : -1) + oItems.length) % oItems.length;
+      drawOriginSuggest();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!oSug.hidden && oIndex >= 0) pickOrigin(oIndex); else lookupOrigin();
+    } else if (e.key === 'Escape') hideOriginSuggest();
+  });
+  oSug.addEventListener('mousedown', (e) => e.preventDefault());
+  oSug.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pickOrigin(+b.dataset.i); });
+  oBox.addEventListener('blur', () => setTimeout(hideOriginSuggest, 150));
+
   const lookupOrigin = async () => {
-    const q = $('#origin').value.trim();
+    const q = oBox.value.trim();
     if (!q) return;
+    hideOriginSuggest();
     $('#origin-hint').textContent = 'looking it up…';
     try {
-      // Look near your saved places first so "uptown" or "lake st" finds the local one.
-      const anchor = data.places.find((x) => x.lat != null);
-      let res = anchor ? await geocode(q, { lat: anchor.lat, lng: anchor.lng }) : [];
-      if (!res.length) res = await geocode(q);
+      let res = await suggestAddresses(q);
+      if (!res.length) res = (await geocode(q)).map((x) => ({ label: x.label.split(',').slice(0, 4).join(','), lat: x.lat, lng: x.lng }));
       if (!res.length) { $('#origin-hint').textContent = 'couldn’t find that, try adding the city'; return; }
-      setOrigin({ label: q, found: res[0].label.split(',').slice(0, 4).join(','), lat: res[0].lat, lng: res[0].lng });
-      toast('sorting by distance from ' + q);
+      setOrigin({ label: res[0].label, found: res[0].label, lat: res[0].lat, lng: res[0].lng });
     } catch { $('#origin-hint').textContent = 'lookup failed, try again'; }
   };
   $('#origin-go').addEventListener('click', lookupOrigin);
-  $('#origin').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookupOrigin(); } });
   $('#origin-me').addEventListener('click', () => {
     if (!navigator.geolocation) { toast('location isn’t available in this browser'); return; }
     $('#origin-hint').textContent = 'finding you…';
     navigator.geolocation.getCurrentPosition(
-      (pos) => setOrigin({ label: 'my location', lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => { $('#origin-hint').textContent = 'couldn’t get your location, type an address instead'; },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+      async (pos) => {
+        const lat = pos.coords.latitude, lng = pos.coords.longitude;
+        let label = '';
+        try { label = (await reverseGeocode(lat, lng)).address; } catch { /* fall back below */ }
+        setOrigin({ label: label || `${lat.toFixed(4)}, ${lng.toFixed(4)}`, found: 'your current location', current: true, lat, lng });
+      },
+      () => { $('#origin-hint').textContent = 'couldn’t get your location (check the browser’s location permission), or type an address instead'; },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   });
   $('#f-min').addEventListener('change', (e) => { filters.min = +e.target.value; render(); });

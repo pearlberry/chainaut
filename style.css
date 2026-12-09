@@ -294,3 +294,8 @@ button, select, option, summary, input::placeholder, textarea::placeholder { tex
 .sort-opt:hover { background: var(--chai-soft); color: var(--ink); }
 .sort-opt.on { background: var(--card); color: var(--chai-dark); font-weight: 600; box-shadow: 0 0 0 1.5px var(--line); }
 .sort-opt .arrow { font-size: 14px; }
+
+.origin-wrap { flex: 1 1 240px; }
+.origin-wrap input { width: 100%; }
+.origin-wrap .suggest { min-width: 100%; }
+.origin-wrap .suggest button { font-family: "Nunito", sans-serif; font-weight: 600; }
