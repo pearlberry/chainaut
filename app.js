@@ -437,7 +437,7 @@
           <input type="text" id="paddr" value="${esc(p.address)}" autocomplete="off">
         </div>
         <div class="field">
-          <div class="actions" style="justify-content:flex-start"><button type="button" class="btn small" id="find">Find on map</button><span class="hint" id="loc">${p.lat != null ? `📍 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` : 'No map pin yet'}</span></div>
+          <div class="actions" style="justify-content:flex-start;align-items:center"><button type="button" class="btn small" id="find">Find on map</button><button type="button" class="btn small ghost" id="clear-loc" ${p.lat != null ? '' : 'hidden'}>Clear pin</button><span class="hint" id="loc">${p.lat != null ? `📍 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` : 'No map pin yet'}</span></div>
           <div class="results" id="results"></div>
         </div>
         <div class="field">
@@ -454,17 +454,26 @@
       const setLoc = (lat, lng) => {
         p.lat = lat; p.lng = lng;
         $('#loc', root).textContent = lat != null ? `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'No map pin yet';
+        $('#clear-loc', root).hidden = lat == null;
       };
+      $('#clear-loc', root).addEventListener('click', () => { setLoc(null, null); $('#results', root).innerHTML = ''; });
       const paste = $('#paste', root);
       if (paste) {
         let lookup = 0;
+        let lastLink = '';
         paste.addEventListener('input', () => {
           const r = parseMapsInput(paste.value);
           const hint = $('#paste-hint', root);
+          const linkKey = r.mapsUrl || paste.value.trim();
+          if (linkKey === lastLink) return;
+          // A different link: start fresh so nothing from the last place lingers.
+          lastLink = linkKey;
+          lookup++;
           p.mapsUrl = r.mapsUrl;
-          if (r.name) $('#pname', root).value = r.name;
-          if (r.address) $('#paddr', root).value = r.address;
-          if (r.lat != null) setLoc(r.lat, r.lng);
+          $('#pname', root).value = r.name || '';
+          $('#paddr', root).value = r.address || '';
+          $('#results', root).innerHTML = '';
+          setLoc(r.lat, r.lng);
           if (!paste.value.trim()) { hint.textContent = ''; return; }
           if (r.lat != null) {
             hint.textContent = r.name ? 'Got the name and location from the link ✓' : 'Got the location from the link ✓';
@@ -473,7 +482,7 @@
               hint.textContent += ' Looking up the address…';
               reverseGeocode(r.lat, r.lng).then((g) => {
                 if (mine !== lookup) return;
-                if (!$('#paddr', root).value) $('#paddr', root).value = g.address;
+                if (!$('#paddr', root).value) $('#paddr', root).value = g.address;  // unless typed meanwhile
                 if (!$('#pname', root).value && g.name) $('#pname', root).value = g.name;
                 hint.textContent = 'Got the name, address and location from the link ✓';
               }).catch(() => {
