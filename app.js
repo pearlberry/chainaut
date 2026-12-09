@@ -50,6 +50,10 @@
 
   function toast(msg, ms = 2600) {
     const t = $('#toast');
+    // An open <dialog> sits above everything else, so the toast has to live inside it to be seen.
+    const dlg = $('#modal');
+    const host = dlg.open ? dlg : document.body;
+    if (t.parentNode !== host) host.appendChild(t);
     t.textContent = msg; t.hidden = false;
     clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
   }
@@ -105,6 +109,21 @@
     render();
   }
 
+  // Turn a failed save into something you can act on.
+  async function saveErrorText(r) {
+    let detail = '';
+    try { detail = (await r.json()).message || ''; } catch { /* no body */ }
+    if (r.status === 401) return 'GitHub didn’t accept your token (it may have expired). Make a new one and paste it in ⚙︎.';
+    if (r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0') return 'GitHub’s rate limit was hit. Wait a few minutes and try again.';
+    if (r.status === 403 || r.status === 404) {
+      return `Your token can read ${settings.owner}/${settings.repo} but isn’t allowed to save to it. ` +
+        'Make a new fine-grained token with “Only select repositories” → ' + settings.repo +
+        ' and Repository permissions → Contents: Read and write, then paste it in ⚙︎.' +
+        (detail ? ` (GitHub: ${detail})` : '');
+    }
+    return `GitHub said ${r.status} while saving.` + (detail ? ` ${detail}` : '');
+  }
+
   async function persist(message) {
     if (!isOwner()) { toast('Sign in (⚙︎) to save changes.'); return false; }
     setStatus('Saving…');
@@ -119,7 +138,7 @@
       if (r.status === 409 || r.status === 422) {
         throw new Error('The saved data changed somewhere else. Reload the page and try again.');
       }
-      if (!r.ok) throw new Error(`GitHub said ${r.status} while saving.`);
+      if (!r.ok) throw new Error(await saveErrorText(r));
       const j = await r.json();
       sha = j.content.sha;
       setStatus(`Saved · ${settings.owner}/${settings.repo}`);
@@ -128,7 +147,7 @@
     } catch (e) {
       console.error(e);
       setStatus('Save failed: ' + e.message);
-      toast(e.message, 6000);
+      toast(e.message, Math.max(6000, e.message.length * 60));
       return false;
     }
   }
@@ -519,12 +538,16 @@
       const save = async (thenRate) => {
         const name = $('#pname', root).value.trim();
         if (!name) { toast('Give the place a name.'); return; }
+        const prev = existing && { ...existing };
         Object.assign(p, { name, address: $('#paddr', root).value.trim(), wantNote: $('#pwant', root).value.trim() });
         let target;
         if (existing) { target = existing; Object.assign(existing, p); }
         else { target = { id: uid('p'), addedOn: today(), visits: [], ...p }; data.places.push(target); }
         if (thenRate) { render(); showVisitForm(target, null, true); return; }
         if (await persist(`${existing ? 'Update' : 'Add'} ${name}`)) { render(); existing ? showPlace(target.id) : closeModal(); }
+        // Not saved: undo, so a retry doesn't add the place twice and nothing unsaved lingers.
+        else if (existing) Object.assign(existing, prev);
+        else data.places = data.places.filter((x) => x !== target);
       };
       $('#save-place', root).addEventListener('click', () => save(false));
       $('#save-rate', root)?.addEventListener('click', () => save(true));
