@@ -54,6 +54,39 @@
       "lng": -93.1496323,
       "mapsUrl": "https://www.google.com/maps/place/yellowbird+coffee+bar/@44.9465127,-93.1522072,17z/data=!3m1!4b1!4m6!3m5!1s0x87f62a6fc5d95a63:0x64acba2e581e41a4!8m2!3d44.9465089!4d-93.1496323!16s%2Fg%2F11h4tpx8yf?entry=ttu&g_ep=EgoyMDI2MTIwNi4wIKXMDSoASAFQAw%3D%3D",
       "wantNote": ""
+    },
+    {
+      "id": "p_mxgjrwbfhtkp",
+      "addedOn": "2026-12-09",
+      "visits": [
+        {
+          "id": "v_mxgjx92bti59",
+          "date": "2026-11-01",
+          "drink": "nomadic chai",
+          "price": 6,
+          "milk": "Oat",
+          "temperature": "too_hot",
+          "spice": "medium",
+          "sweetness": "med",
+          "flavor": 4,
+          "flair": {
+            "effect": "adds",
+            "note": ""
+          },
+          "tags": [
+            "cardamom"
+          ],
+          "seasonal": false,
+          "notes": "there is no better chai. it is so hot but honestly it's fine because it takes me 25 minutes to drive it home anyway",
+          "godTier": true
+        }
+      ],
+      "name": "Nomadic Cafe",
+      "address": "1654 East 80th Street, Bloomington, Minnesota 55425",
+      "lat": 44.8586374,
+      "lng": -93.2511793,
+      "mapsUrl": "https://www.google.com/maps/place/Nomadic+Cafe/@44.8586412,-93.2537542,17z/data=!3m1!4b1!4m6!3m5!1s0x87f62ff36ff30adb:0x10e18b241a4c7478!8m2!3d44.8586374!4d-93.2511793!16s%2Fg%2F11jsbsp5vn?entry=ttu&g_ep=EgoyMDI2MTIwNi4wIKXMDSoASAFQAw%3D%3D",
+      "wantNote": ""
     }
   ]
 }
