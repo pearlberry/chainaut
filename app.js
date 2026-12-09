@@ -100,6 +100,12 @@
         data = r.ok ? await r.json() : { places: [] };
       }
       data.places ||= [];
+      // Every place gets a date added; older entries fall back to their first visit (or today).
+      data.places.forEach((p) => {
+        p.visits ||= [];
+        if (!p.addedOn) p.addedOn = p.visits.map((v) => v.date).filter(Boolean).sort()[0] || today();
+        p.visits.forEach((v) => { if (!v.date) v.date = p.addedOn; });
+      });
       setStatus(isOwner() ? `Signed in to edit · ${settings.owner}/${settings.repo}` : '');
     } catch (e) {
       console.error(e);
@@ -350,9 +356,10 @@
           ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>` : '<span class="pill-want">to explore</span>'}
         </div>
         ${p.address ? `<div class="addr">${esc(p.address)}</div>` : ''}
-        ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''}</div>
+        ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''}</div>
+              <div class="dates">visited ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''} · added ${fmtDate(p.addedOn)}</div>
               <div class="badges">${visitBadges(v)}</div>`
-            : p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}
+            : `${p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}<div class="dates">added ${fmtDate(p.addedOn)}</div>`}
         </div>
       </article>`;
     }).join('');
@@ -432,10 +439,11 @@
       <h2>${esc(p.name)}</h2>
       <p class="sub">${esc(p.address || '')}${p.mapsUrl ? ` · <a href="${esc(p.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</p>
       ${visits.length ? `<div class="score-preview"><span>Average latte score across ${visits.length} visit${visits.length > 1 ? 's' : ''}</span><strong>${fmtScore(placeScore(p))}</strong></div>` : `<p class="hint">On the want-to-try list${p.wantNote ? ': ' + esc(p.wantNote) : '.'}</p>`}
+      <p class="hint">added ${fmtDate(p.addedOn)}</p>
       <div class="visits">${visits.map((v) => `
         <div class="visit">
           <div class="visit-head"><h4>${esc(v.drink || 'Chai latte')}</h4><span class="score">${fmtScore(visitScore(v))}</span></div>
-          <div class="breakdown">${fmtDate(v.date)}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${'★'.repeat(v.flavor || 0)}${'☆'.repeat(4 - (v.flavor || 0))} flavor</div>
+          <div class="breakdown">visited ${fmtDate(v.date)}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${'★'.repeat(v.flavor || 0)}${'☆'.repeat(4 - (v.flavor || 0))} flavor</div>
           <div class="badges">${visitBadges(v)}</div>
           ${v.notes ? `<div class="notes">${esc(v.notes)}</div>` : ''}
           ${isOwner() ? `<div class="actions"><button class="btn small" data-edit-visit="${esc(v.id)}">Edit</button><button class="btn small danger" data-del-visit="${esc(v.id)}">Delete</button></div>` : ''}
@@ -610,7 +618,7 @@
       <p class="sub">${esc(place.name)}</p>
       <div class="form">
         <div class="row2">
-          <div class="field"><label for="vdate">Date</label><input type="date" id="vdate" value="${esc(v.date)}"></div>
+          <div class="field"><label for="vdate">Date visited</label><input type="date" id="vdate" value="${esc(v.date)}"></div>
           <div class="field"><label for="vprice">Price ($)</label><input type="number" id="vprice" inputmode="decimal" step="0.01" min="0" value="${esc(v.price ?? '')}"></div>
         </div>
         <div class="field"><label for="vdrink">Drink name</label><input type="text" id="vdrink" placeholder="Chai latte" value="${esc(v.drink)}" autocomplete="off"></div>
