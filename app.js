@@ -187,10 +187,15 @@
 
   // Turn a map pin into a street address (and a place name, if OpenStreetMap knows it).
   async function reverseGeocode(lat, lng) {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`;
-    const r = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error('Lookup failed');
-    const x = await r.json();
+    // layer=address asks for the nearest street address rather than a nearby trail or park.
+    const base = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`;
+    let r = await fetch(base + '&layer=address', { headers: { Accept: 'application/json' } });
+    let x = r.ok ? await r.json() : {};
+    if (!x.address) {
+      r = await fetch(base, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error('Lookup failed');
+      x = await r.json();
+    }
     const a = x.address || {};
     const street = [a.house_number, a.road].filter(Boolean).join(' ');
     const city = a.city || a.town || a.village || a.suburb || a.hamlet || '';
