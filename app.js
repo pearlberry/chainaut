@@ -176,31 +176,36 @@
 
   // ---------- Friend logins ----------
   // data/friends.json holds one entry per friend Lauren adds: their name, plus the repo token
-  // encrypted with their phone number (PBKDF2 + AES-GCM in the browser). The phone number itself
-  // is never stored. Entering a listed number unlocks the token and signs in as that friend's name,
-  // so friends never see or handle a GitHub token. Low security by design.
+  // encrypted with their password (PBKDF2 + AES-GCM in the browser). The right name + password
+  // unlocks the token, so friends never see or handle a GitHub token. Low security by design.
   const enc = new TextEncoder(), dec = new TextDecoder();
-  // Digits only, and a leading US "1" dropped, so (612) 555-0100 and +1 612 555 0100 match.
-  const normPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 11 && d[0] === '1' ? d.slice(1) : d; };
+  // Passwords ignore capitals: the site shows everything lowercase, so what you see is what works.
+  const normPass = (p) => String(p || '').trim().toLowerCase();
   const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
   const fromB64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const normName = (n) => String(n || '').trim().toLowerCase();
 
   async function passwordKey(password, salt) {
-    const base = await crypto.subtle.importKey('raw', enc.encode(normPhone(password)), 'PBKDF2', false, ['deriveKey']);
+    const base = await crypto.subtle.importKey('raw', enc.encode(normPass(password)), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' },
       base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
-  async function lockToken(name, phone, token) {
+  async function lockToken(name, password, token) {
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await passwordKey(phone, salt);
+    const key = await passwordKey(password, salt);
     const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(token));
     return { name: name.trim(), salt: toB64(salt), iv: toB64(iv), token: toB64(box) };
   }
-  async function unlockToken(entry, phone) {
-    const key = await passwordKey(phone, fromB64(entry.salt));
+  async function unlockToken(entry, password) {
+    const key = await passwordKey(password, fromB64(entry.salt));
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(entry.iv) }, key, fromB64(entry.token));
     return dec.decode(plain);
+  }
+
+  function makePassword() {
+    const words = ['chai', 'masala', 'cardamom', 'ginger', 'cinnamon', 'clove', 'oat', 'foam', 'steam', 'honey', 'rocket', 'orbit', 'comet', 'nebula', 'lunar', 'nova'];
+    const pick = () => words[crypto.getRandomValues(new Uint32Array(1))[0] % words.length];
+    return `${pick()}-${pick()}-${10 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90)}`;
   }
 
   // Public read (for signing in) straight from the site.
@@ -887,9 +892,10 @@
     const g = guessRepo();
     openModal(`
       <h2>Sign in to edit</h2>
-      <p class="sub">Anyone can read this site. To add or rate lattes, enter your phone number. It works if Lauren has added you.</p>
+      <p class="sub">Anyone can read this site. To add or rate lattes, sign in with the name and password Lauren gave you.</p>
       <div class="form">
-        <div class="field"><label for="lphone">Phone number</label><input type="tel" id="lphone" autocomplete="tel" inputmode="tel" placeholder="612 555 0100"></div>
+        <div class="field"><label for="lname">Name</label><input type="text" id="lname" autocomplete="username" autocapitalize="off"></div>
+        <div class="field"><label for="lpass">Password</label><input type="password" id="lpass" autocomplete="current-password"></div>
         <div class="actions">
           <button class="btn" data-close>Cancel</button>
           <button class="btn primary" id="lsignin">Sign in</button>
@@ -911,21 +917,20 @@
       </div>
     `, (root) => {
       const friendSignIn = async () => {
-        const phone = $('#lphone', root).value;
-        if (normPhone(phone).length < 7) { toast('Enter your phone number.'); return; }
+        const name = $('#lname', root).value, pass = $('#lpass', root).value;
+        if (!name.trim() || !pass) { toast('Enter your name and password.'); return; }
         const btn = $('#lsignin', root); btn.disabled = true; btn.textContent = 'Signing in…';
         try {
-          let token = null, entry = null;
-          for (const f of await fetchFriendsPublic()) {
-            try { token = await unlockToken(f, phone); entry = f; break; } catch { /* not this friend */ }
-          }
-          if (!token) { toast('That number isn’t on the crew list. Ask Lauren to add you.', 5000); return; }
+          const entry = (await fetchFriendsPublic()).find((f) => normName(f.name) === normName(name));
+          let token = null;
+          if (entry) { try { token = await unlockToken(entry, pass); } catch { /* wrong password */ } }
+          if (!token) { toast('That name and password don’t match.'); return; }
           settings = { token, name: entry.name, friend: true, owner: g.owner, repo: g.repo, branch: 'main' };
           saveSettings(); closeModal(); toast(`Welcome aboard, ${entry.name} ☕`); await loadData();
         } finally { btn.disabled = false; btn.textContent = 'Sign in'; }
       };
       $('#lsignin', root).addEventListener('click', friendSignIn);
-      $('#lphone', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') friendSignIn(); });
+      $('#lpass', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') friendSignIn(); });
       $('#ssave', root).addEventListener('click', async () => {
         const token = $('#stoken', root).value.trim();
         if (!token) { toast('Paste a token first.'); return; }
@@ -952,10 +957,10 @@
         <div class="form" style="margin-top:12px">
           <div class="row2">
             <div class="field"><label for="fname">Friend’s name</label><input type="text" id="fname" autocapitalize="off"></div>
-            <div class="field"><label for="fphone">Their phone number</label><input type="tel" id="fphone" inputmode="tel" autocomplete="off"></div>
+            <div class="field"><label for="fpass">Password</label><input type="text" id="fpass" autocomplete="off" value="${esc(makePassword())}"></div>
           </div>
-          <p class="hint">Then send them the site link. They sign in with that phone number, and what they add shows their name. Adding a name that’s already here replaces its number.</p>
-          <div class="actions"><button class="btn primary" id="fadd">Add friend</button></div>
+          <p class="hint">Send them the site link, their name, and this password. Adding a name that’s already here gives them a new password.</p>
+          <div class="actions"><button class="btn small" id="fnew">New password</button><button class="btn primary" id="fadd">Add friend</button></div>
         </div>` : ''}
       <div class="actions" style="margin-top:18px">
         <button class="btn danger" id="signout">Sign out</button>
@@ -980,17 +985,18 @@
       };
       try { friends = await fetchFriendsAdmin(); draw(); }
       catch (e) { $('#friends', root).textContent = e.message; }
+      $('#fnew', root).addEventListener('click', () => { $('#fpass', root).value = makePassword(); });
       $('#fadd', root).addEventListener('click', async () => {
-        const name = $('#fname', root).value.trim(), phone = $('#fphone', root).value;
-        if (!name || normPhone(phone).length < 7) { toast('Give your friend a name and a phone number.'); return; }
-        const entry = await lockToken(name, phone, settings.token);
+        const name = $('#fname', root).value.trim(), pass = $('#fpass', root).value.trim();
+        if (!name || !pass) { toast('Give your friend a name and a password.'); return; }
+        const entry = await lockToken(name, pass, settings.token);
         const existed = friends.some((f) => normName(f.name) === normName(name));
         const next = [...friends.filter((f) => normName(f.name) !== normName(name)), entry];
         try {
-          await saveFriends(next, `${existed ? 'Update friend' : 'Add friend'} ${name}`);
+          await saveFriends(next, `${existed ? 'New password for' : 'Add friend'} ${name}`);
           friends = next; draw();
-          $('#fname', root).value = ''; $('#fphone', root).value = '';
-          toast(`${name} can sign in with their number in about a minute`, 6000);
+          $('#fname', root).value = ''; $('#fpass', root).value = makePassword();
+          toast(`${name} can sign in with “${pass}” (give it a minute to go live)`, 8000);
         } catch (e) { toast(e.message, 6000); }
       });
     });
