@@ -1,3 +1,10 @@
 {
-  "friends": []
+  "friends": [
+    {
+      "name": "claire",
+      "salt": "GFW/DYqzaDFY+2uID0XFGQ==",
+      "iv": "W2lrlt0ykhzNkm+b",
+      "token": "0dBCr/AA54+hTAP5Bwgaqo54ASVG8VuqFbjnBmJph28pQV2R+6XD4QbXjK3HJ2bAwE0vm58YrXCNX3z5hCUPKztKACH1DFcZ+U3wEzddtmIjZRBqgXM2yI2720PrJcGa+fhhRc9l12YRFqsjGA=="
+    }
+  ]
 }
