@@ -449,8 +449,8 @@
   // Temperature, sweetness and spice as pills of three little icons; the lit ones show the level.
   const LEVEL_ICONS = {
     temperature: (c) => `<svg viewBox="0 0 26 12" aria-hidden="true"><rect x="7" y="3" width="17" height="6" rx="3" fill="#fffaf2" stroke="#3b2a1e" stroke-width="1.4"/><rect x="8" y="4.8" width="${c.len}" height="2.4" rx="1.2" fill="${c.fill}"/><circle cx="6" cy="6" r="4.3" fill="${c.fill}" stroke="#3b2a1e" stroke-width="1.4"/><circle cx="4.9" cy="4.9" r="1" fill="#fff" opacity=".7"/></svg>`,
-    sweetness: () => '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2.4" fill="#f4a3a8" stroke="#3b2a1e" stroke-width="1.4"/><path d="M4.6 4.8h2.6" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".8"/></svg>',
-    spice: () => '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.4 5.2c1.4-1.2 3.4-.9 4.6.6 1.7 2.1 2.6 4.6 4.6 6.9-3.7-.1-7.1-1.7-9-4.4-.8-1.1-.9-2.3-.2-3.1z" fill="#e0604f" stroke="#3b2a1e" stroke-width="1.3" stroke-linejoin="round"/><path d="M4 4.9c-.2-1.4.4-2.6 1.8-3.3" fill="none" stroke="#4f7a3a" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    sweetness: (c) => `<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2.4" fill="${c.fill}" stroke="#3b2a1e" stroke-width="1.4"/><path d="M4.6 4.8h2.6" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".8"/></svg>`,
+    spice: (c) => `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.4 5.2c1.4-1.2 3.4-.9 4.6.6 1.7 2.1 2.6 4.6 4.6 6.9-3.7-.1-7.1-1.7-9-4.4-.8-1.1-.9-2.3-.2-3.1z" fill="${c.fill}" stroke="#3b2a1e" stroke-width="1.3" stroke-linejoin="round"/><path d="M4 4.9c-.2-1.4.4-2.6 1.8-3.3" fill="none" stroke="#4f7a3a" stroke-width="1.4" stroke-linecap="round"/></svg>`,
   };
   const LEVELS = {
     temperature: { label: 'temperature', names: TEMP, order: ['too_cool', 'just_right', 'too_hot'],
@@ -462,10 +462,11 @@
     const k = LEVELS[kind];
     const n = k.order.indexOf(value) + 1;
     if (!n) return '';
-    const c = k.color ? k.color[value] : null;
+    // Temperature has its own colors; sweetness and spice go green, yellow, red as the level rises.
+    const c = k.color ? k.color[value] : { fill: ['#7fb069', '#f2c14e', '#e0604f'][n - 1] };
     const text = `${k.label}: ${k.names[value].toLowerCase()}`;
     const icons = k.order.map((_, i) => `<i class="${i < n ? 'on' : 'off'}">${LEVEL_ICONS[kind](c)}</i>`).join('');
-    return `<span class="level-pill ${kind}${c ? ' ' + value : ''}" title="${text}" role="img" aria-label="${text}">${icons}</span>`;
+    return `<span class="level-pill ${kind} ${k.color ? value : 'lvl-' + n}" title="${text}" role="img" aria-label="${text}">${icons}</span>`;
   }
   function levelPills(v) {
     return ['temperature', 'sweetness', 'spice'].map((k) => levelPill(k, v[k])).join('');
