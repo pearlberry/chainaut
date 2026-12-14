@@ -406,3 +406,27 @@ dialog h2 .god-pill { font-size: 13px; margin-left: 6px; }
 .owner-login summary { cursor: pointer; }
 .friends-title { margin: 18px 0 6px; font-size: 16px; }
 .friend-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed rgba(59,42,30,.2); color: var(--ink, #3b2a1e); }
+
+/* temperature, sweetness and spice pills in the bottom-right corner of each card */
+/* span under the score column so the pills sit in the card's bottom-right corner */
+.card-body > .card-foot { grid-column: 1 / -1; min-width: 0; contain: inline-size; }
+.card-body:has(> .card-foot) > .card-side { grid-row: 1 / span 4; }
+.card-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; }
+.card-foot .badges { flex: 1 1 auto; }
+.card-foot .badges:empty { display: none; }
+.levels { display: flex; gap: 5px; margin-left: auto; }
+.level-pill {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px 7px; border-radius: 999px;
+  background: #f1ebe3; border: 1.5px solid var(--line);
+}
+.level-pill i { display: block; line-height: 0; }
+.level-pill svg { width: 13px; height: 13px; display: block; }
+.level-pill.temperature svg { width: 22px; height: 10px; }
+.level-pill i.off { opacity: .25; filter: grayscale(1); }
+.level-pill.lvl-1 { background: #eaf3e3; border-color: #cfe2c2; }
+.level-pill.lvl-2 { background: #fcf1d6; border-color: #f2dc9f; }
+.level-pill.lvl-3 { background: #fbe4df; border-color: #f2c9c0; }
+.level-pill.too_cool { background: #e6f0f8; border-color: #c9def0; }
+.level-pill.just_right { background: #fbeedb; border-color: #f0d6b0; }
+.level-pill.too_hot { background: #fbe4df; border-color: #f2c9c0; }
+@media (max-width: 480px) { .levels { margin-left: 0; } .level-pill { padding: 3px 5px; } .level-pill.temperature svg { width: 19px; height: 9px; } }

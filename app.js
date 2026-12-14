@@ -446,10 +446,36 @@
     </svg></span>`;
   }
 
-  function visitBadges(v) {
+  // Temperature, sweetness and spice as pills of three little icons; the lit ones show the level.
+  const LEVEL_ICONS = {
+    temperature: (c) => `<svg viewBox="0 0 26 12" aria-hidden="true"><rect x="7" y="3" width="17" height="6" rx="3" fill="#fffaf2" stroke="#3b2a1e" stroke-width="1.4"/><rect x="8" y="4.8" width="${c.len}" height="2.4" rx="1.2" fill="${c.fill}"/><circle cx="6" cy="6" r="4.3" fill="${c.fill}" stroke="#3b2a1e" stroke-width="1.4"/><circle cx="4.9" cy="4.9" r="1" fill="#fff" opacity=".7"/></svg>`,
+    sweetness: (c) => `<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2.4" fill="${c.fill}" stroke="#3b2a1e" stroke-width="1.4"/><path d="M4.6 4.8h2.6" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".8"/></svg>`,
+    spice: (c) => `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.4 5.2c1.4-1.2 3.4-.9 4.6.6 1.7 2.1 2.6 4.6 4.6 6.9-3.7-.1-7.1-1.7-9-4.4-.8-1.1-.9-2.3-.2-3.1z" fill="${c.fill}" stroke="#3b2a1e" stroke-width="1.3" stroke-linejoin="round"/><path d="M4 4.9c-.2-1.4.4-2.6 1.8-3.3" fill="none" stroke="#4f7a3a" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  };
+  const LEVELS = {
+    temperature: { label: 'temperature', names: TEMP, order: ['too_cool', 'just_right', 'too_hot'],
+      color: { too_cool: { fill: '#7fb6e0', len: 4 }, just_right: { fill: '#e0a04e', len: 9 }, too_hot: { fill: '#e0604f', len: 15 } } },
+    sweetness: { label: 'sweetness', names: SWEET, order: ['low', 'med', 'high'] },
+    spice: { label: 'spice', names: SPICE, order: ['mild', 'medium', 'spicy'] },
+  };
+  function levelPill(kind, value) {
+    const k = LEVELS[kind];
+    const n = k.order.indexOf(value) + 1;
+    if (!n) return '';
+    // Temperature has its own colors; sweetness and spice go green, yellow, red as the level rises.
+    const c = k.color ? k.color[value] : { fill: ['#7fb069', '#f2c14e', '#e0604f'][n - 1] };
+    const text = `${k.label}: ${k.names[value].toLowerCase()}`;
+    const icons = k.order.map((_, i) => `<i class="${i < n ? 'on' : 'off'}">${LEVEL_ICONS[kind](c)}</i>`).join('');
+    return `<span class="level-pill ${kind} ${k.color ? value : 'lvl-' + n}" title="${text}" role="img" aria-label="${text}">${icons}</span>`;
+  }
+  function levelPills(v) {
+    return ['temperature', 'sweetness', 'spice'].map((k) => levelPill(k, v[k])).join('');
+  }
+
+  function visitBadges(v, { levels = true } = {}) {
     const b = [];
-    if (v.spice) b.push(`<span class="badge">Spice: ${SPICE[v.spice]}</span>`);
-    if (v.sweetness) b.push(`<span class="badge">Sweet: ${SWEET[v.sweetness]}</span>`);
+    if (levels && v.spice) b.push(`<span class="badge">Spice: ${SPICE[v.spice]}</span>`);
+    if (levels && v.sweetness) b.push(`<span class="badge">Sweet: ${SWEET[v.sweetness]}</span>`);
     if (v.flair?.effect && v.flair.effect !== 'neutral') b.push(`<span class="badge ${v.flair.effect === 'adds' ? 'good' : 'bad'}">Flair ${v.flair.effect === 'adds' ? '+' : '−'}${v.flair.note ? ': ' + esc(v.flair.note) : ''}</span>`);
     if (v.godTier) b.push('<span class="badge god-badge">✦ god tier</span>');
     if (v.seasonal) b.push('<span class="badge seasonal">Seasonal</span>');
@@ -496,13 +522,13 @@
         <div class="card-body">
         <div class="card-side">
           ${god ? '<span class="god-pill">✦ god tier</span>' : ''}
-          ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>${thermo(v.temperature)}` : '<span class="pill-want">to explore</span>'}
+          ${n ? `<span class="score">${fmtScore(score)}<small> / 4.5</small></span>` : '<span class="pill-want">to explore</span>'}
         </div>
         <h3>${esc(p.name)}</h3>
         ${p.address ? `<div class="addr">${esc(p.address)}</div>` : ''}
         ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''}</div>
               <div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}visited ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''} · added ${fmtDate(p.addedOn)} by ${esc(byWho(p))}</div>
-              <div class="badges">${visitBadges(v)}</div>`
+              <div class="card-foot"><div class="badges">${visitBadges(v, { levels: false })}</div>${levelPills(v) ? `<div class="levels">${levelPills(v)}</div>` : ''}</div>`
             : `${p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}<div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}added ${fmtDate(p.addedOn)} by ${esc(byWho(p))}</div>`}
         </div>
       </article>`;
