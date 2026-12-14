@@ -5,6 +5,8 @@
 
   // ---------- Constants ----------
   const DATA_PATH = 'data/lattes.json';
+  const FRIENDS_PATH = 'data/friends.json';
+  const DEFAULT_NAME = 'lauren';   // who added everything from before names were tracked
   const LS_KEY = 'chainaut.settings';
   const TEMP = { too_cool: 'Too cool', just_right: 'Just right', too_hot: 'Too hot' };
   const SPICE = { mild: 'Mild', medium: 'Medium', spicy: 'Spicy' };
@@ -56,7 +58,10 @@
     const repo = location.pathname.split('/').filter(Boolean)[0];
     return { owner: m ? m[1] : 'pearlberry', repo: m && repo ? repo : 'chainaut' };
   }
-  const isOwner = () => !!settings.token;
+  const isOwner = () => !!settings.token;            // can edit (owner token or friend login)
+  const isAdmin = () => isOwner() && !settings.friend; // signed in with a token: can manage friends
+  const myName = () => settings.name || DEFAULT_NAME;
+  const byWho = (x) => x.addedBy || DEFAULT_NAME;
 
   function toast(msg, ms = 2600) {
     const t = $('#toast');
@@ -89,9 +94,9 @@
   const b64encode = (str) => btoa(unescape(encodeURIComponent(str)));
   const b64decode = (b64) => decodeURIComponent(escape(atob(b64.replace(/\n/g, ''))));
 
-  function apiUrl() {
+  function apiUrl(path = DATA_PATH) {
     const { owner, repo } = settings;
-    return `https://api.github.com/repos/${owner}/${repo}/contents/${DATA_PATH}`;
+    return `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
   }
   function ghHeaders() {
     return { Authorization: `Bearer ${settings.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
@@ -116,7 +121,7 @@
         if (!p.addedOn) p.addedOn = p.visits.map((v) => v.date).filter(Boolean).sort()[0] || today();
         p.visits.forEach((v) => { if (!v.date) v.date = p.addedOn; });
       });
-      setStatus(isOwner() ? `Signed in to edit · ${settings.owner}/${settings.repo}` : '');
+      setStatus(isOwner() ? `Signed in as ${myName()}` : '');
     } catch (e) {
       console.error(e);
       setStatus('Could not load data: ' + e.message);
@@ -144,7 +149,7 @@
     if (!isOwner()) { toast('Sign in (⚙︎) to save changes.'); return false; }
     setStatus('Saving…');
     const body = {
-      message,
+      message: `${message} (by ${myName()})`,
       content: b64encode(JSON.stringify(data, null, 2) + '\n'),
       branch: settings.branch || 'main',
     };
@@ -157,7 +162,7 @@
       if (!r.ok) throw new Error(await saveErrorText(r));
       const j = await r.json();
       sha = j.content.sha;
-      setStatus(`Saved · ${settings.owner}/${settings.repo}`);
+      setStatus(`Saved · signed in as ${myName()}`);
       toast('Saved ✓');
       return true;
     } catch (e) {
@@ -166,6 +171,68 @@
       toast(e.message, Math.max(6000, e.message.length * 60));
       return false;
     }
+  }
+
+
+  // ---------- Friend logins ----------
+  // data/friends.json holds one entry per friend Lauren adds: their name, plus the repo token
+  // encrypted with their password (PBKDF2 + AES-GCM in the browser). The right name + password
+  // unlocks the token, so friends never see or handle a GitHub token. Low security by design.
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  // Passwords ignore capitals: the site shows everything lowercase, so what you see is what works.
+  const normPass = (p) => String(p || '').trim().toLowerCase();
+  const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const fromB64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const normName = (n) => String(n || '').trim().toLowerCase();
+
+  async function passwordKey(password, salt) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(normPass(password)), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function lockToken(name, password, token) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await passwordKey(password, salt);
+    const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(token));
+    return { name: name.trim(), salt: toB64(salt), iv: toB64(iv), token: toB64(box) };
+  }
+  async function unlockToken(entry, password) {
+    const key = await passwordKey(password, fromB64(entry.salt));
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(entry.iv) }, key, fromB64(entry.token));
+    return dec.decode(plain);
+  }
+
+  function makePassword() {
+    const words = ['chai', 'masala', 'cardamom', 'ginger', 'cinnamon', 'clove', 'oat', 'foam', 'steam', 'honey', 'rocket', 'orbit', 'comet', 'nebula', 'lunar', 'nova'];
+    const pick = () => words[crypto.getRandomValues(new Uint32Array(1))[0] % words.length];
+    return `${pick()}-${pick()}-${10 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90)}`;
+  }
+
+  // Public read (for signing in) straight from the site.
+  async function fetchFriendsPublic() {
+    const r = await fetch(FRIENDS_PATH + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return [];
+    return (await r.json()).friends || [];
+  }
+  // Read + write through GitHub (for managing friends), so changes show up right away.
+  let friendsSha = null;
+  async function fetchFriendsAdmin() {
+    const r = await fetch(apiUrl(FRIENDS_PATH) + `?ref=${settings.branch || 'main'}&t=${Date.now()}`, { headers: ghHeaders(), cache: 'no-store' });
+    if (r.status === 404) { friendsSha = null; return []; }
+    if (!r.ok) throw new Error(`GitHub said ${r.status} loading friends.`);
+    const j = await r.json(); friendsSha = j.sha;
+    return JSON.parse(b64decode(j.content)).friends || [];
+  }
+  async function saveFriends(friends, message) {
+    const body = {
+      message,
+      content: b64encode(JSON.stringify({ friends }, null, 2) + '\n'),
+      branch: settings.branch || 'main',
+    };
+    if (friendsSha) body.sha = friendsSha;
+    const r = await fetch(apiUrl(FRIENDS_PATH), { method: 'PUT', headers: { ...ghHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(await saveErrorText(r));
+    friendsSha = (await r.json()).content.sha;
   }
 
   // ---------- Google Maps link parsing ----------
@@ -326,7 +393,7 @@
     $('#count-tried').textContent = tried.length ? `(${tried.length})` : '';
     $('#count-want').textContent = want.length ? `(${want.length})` : '';
     $$('.owner-only').forEach((el) => (el.hidden = !isOwner()));
-    $('#btn-settings').textContent = isOwner() ? '⚙︎ Editing' : '⚙︎';
+    $('#btn-settings').textContent = isOwner() ? `⚙︎ ${myName()}` : '⚙︎ Sign in';
 
     // filter UI only matters for the tried/map views
     // Score, flavor and seasonal filters only make sense for tried places.
@@ -434,9 +501,9 @@
         <h3>${esc(p.name)}</h3>
         ${p.address ? `<div class="addr">${esc(p.address)}</div>` : ''}
         ${v ? `<div class="meta">${esc(v.drink || 'Chai latte')}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''}</div>
-              <div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}visited ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''} · added ${fmtDate(p.addedOn)}</div>
+              <div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}visited ${fmtDate(v.date)}${n > 1 ? ` · ${n} visits` : ''} · added ${fmtDate(p.addedOn)} by ${esc(byWho(p))}</div>
               <div class="badges">${visitBadges(v)}</div>`
-            : `${p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}<div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}added ${fmtDate(p.addedOn)}</div>`}
+            : `${p.wantNote ? `<div class="meta">${esc(p.wantNote)}</div>` : ''}<div class="dates">${distTo(p) != null && sortKey() === 'distance' ? fmtMiles(distTo(p)) + ' · ' : ''}added ${fmtDate(p.addedOn)} by ${esc(byWho(p))}</div>`}
         </div>
       </article>`;
     }).join('');
@@ -518,11 +585,11 @@
       <h2>${esc(p.name)}${isGod(p) ? ' <span class="god-pill">✦ god tier</span>' : ''}</h2>
       <p class="sub">${esc(p.address || '')}${p.mapsUrl ? ` · <a href="${esc(p.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</p>
       ${visits.length ? `<div class="score-preview"><span>Average latte score across ${visits.length} visit${visits.length > 1 ? 's' : ''}</span><strong>${fmtScore(placeScore(p))}</strong></div>` : `<p class="hint">On the want-to-try list${p.wantNote ? ': ' + esc(p.wantNote) : '.'}</p>`}
-      <p class="hint">added ${fmtDate(p.addedOn)}</p>
+      <p class="hint">added ${fmtDate(p.addedOn)} by ${esc(byWho(p))}</p>
       <div class="visits">${visits.map((v) => `
         <div class="visit">
           <div class="visit-head"><h4>${esc(v.drink || 'Chai latte')}</h4><span class="visit-side"><span class="score">${fmtScore(visitScore(v))}</span>${thermo(v.temperature)}</span></div>
-          <div class="breakdown">visited ${fmtDate(v.date)}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${'★'.repeat(v.flavor || 0)}${'☆'.repeat(4 - (v.flavor || 0))} flavor</div>
+          <div class="breakdown">${esc(byWho(v))} visited ${fmtDate(v.date)}${v.price ? ' · ' + fmtPrice(v.price) : ''}${v.milk ? ' · ' + esc(v.milk) + ' milk' : ''} · ${'★'.repeat(v.flavor || 0)}${'☆'.repeat(4 - (v.flavor || 0))} flavor</div>
           <div class="badges">${visitBadges(v)}</div>
           ${v.notes ? `<div class="notes">${esc(v.notes)}</div>` : ''}
           ${isOwner() ? `<div class="actions"><button class="btn small" data-edit-visit="${esc(v.id)}">Edit</button><button class="btn small danger" data-del-visit="${esc(v.id)}">Delete</button></div>` : ''}
@@ -670,7 +737,7 @@
         Object.assign(p, { name, address: $('#paddr', root).value.trim(), wantNote: $('#pwant', root).value.trim() });
         let target;
         if (existing) { target = existing; Object.assign(existing, p); }
-        else { target = { id: uid('p'), addedOn: today(), visits: [], ...p }; data.places.push(target); }
+        else { target = { id: uid('p'), addedOn: today(), addedBy: myName(), visits: [], ...p }; data.places.push(target); }
         if (thenRate) { render(); showVisitForm(target, null, true); return; }
         if (await persist(`${existing ? 'Update' : 'Add'} ${name}`)) { render(); existing ? showPlace(target.id) : closeModal(); }
         // Not saved: undo, so a retry doesn't add the place twice and nothing unsaved lingers.
@@ -812,7 +879,7 @@
         if (!c.flavor) { toast('Give it a flavor rating (1–4 stars).'); return; }
         place.visits ||= [];
         if (existing) Object.assign(existing, c);
-        else place.visits.push({ id: uid('v'), ...c });
+        else place.visits.push({ id: uid('v'), addedBy: myName(), ...c });
         if (await persist(`${existing ? 'Update' : 'Rate'} ${c.drink || 'chai latte'} at ${place.name}`)) { render(); showPlace(place.id); }
       });
       updatePreview();
@@ -821,36 +888,116 @@
 
   // ---------- Settings / sign in ----------
   function showSettings() {
+    if (isOwner()) return showSignedIn();
     const g = guessRepo();
     openModal(`
       <h2>Sign in to edit</h2>
-      <p class="sub">Anyone can read this site. To add or rate lattes, paste a GitHub token that can write to the repo. It's stored only in this browser.</p>
+      <p class="sub">Anyone can read this site. To add or rate lattes, sign in with the name and password Lauren gave you.</p>
       <div class="form">
-        <div class="field"><label for="stoken">GitHub token</label><input type="password" id="stoken" value="${esc(settings.token || '')}" autocomplete="off" placeholder="github_pat_…"></div>
-        <p class="hint">Create one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a>: pick only the <strong>${esc(settings.repo || g.repo)}</strong> repo, and set <em>Contents</em> to <em>Read and write</em>.</p>
-        <div class="row2">
-          <div class="field"><label for="sowner">Owner</label><input type="text" id="sowner" value="${esc(settings.owner || g.owner)}"></div>
-          <div class="field"><label for="srepo">Repo</label><input type="text" id="srepo" value="${esc(settings.repo || g.repo)}"></div>
-        </div>
-        <div class="field"><label for="sbranch">Branch</label><input type="text" id="sbranch" value="${esc(settings.branch || 'main')}"></div>
+        <div class="field"><label for="lname">Name</label><input type="text" id="lname" autocomplete="username" autocapitalize="off"></div>
+        <div class="field"><label for="lpass">Password</label><input type="password" id="lpass" autocomplete="current-password"></div>
         <div class="actions">
-          ${settings.token ? '<button class="btn danger" id="signout">Sign out</button>' : ''}
           <button class="btn" data-close>Cancel</button>
-          <button class="btn primary" id="ssave">Save</button>
+          <button class="btn primary" id="lsignin">Sign in</button>
         </div>
+        <details class="owner-login">
+          <summary class="hint">Site owner? Sign in with a GitHub token</summary>
+          <div class="form" style="margin-top:10px">
+            <div class="field"><label for="stoken">GitHub token</label><input type="password" id="stoken" autocomplete="off" placeholder="github_pat_…"></div>
+            <p class="hint">Create one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a>: pick only the <strong>${esc(settings.repo || g.repo)}</strong> repo, and set <em>Contents</em> to <em>Read and write</em>.</p>
+            <div class="field"><label for="sname">Your name (shown on what you add)</label><input type="text" id="sname" value="${esc(DEFAULT_NAME)}"></div>
+            <div class="row2">
+              <div class="field"><label for="sowner">Owner</label><input type="text" id="sowner" value="${esc(settings.owner || g.owner)}"></div>
+              <div class="field"><label for="srepo">Repo</label><input type="text" id="srepo" value="${esc(settings.repo || g.repo)}"></div>
+            </div>
+            <div class="field"><label for="sbranch">Branch</label><input type="text" id="sbranch" value="${esc(settings.branch || 'main')}"></div>
+            <div class="actions"><button class="btn primary" id="ssave">Sign in with token</button></div>
+          </div>
+        </details>
       </div>
     `, (root) => {
+      const friendSignIn = async () => {
+        const name = $('#lname', root).value, pass = $('#lpass', root).value;
+        if (!name.trim() || !pass) { toast('Enter your name and password.'); return; }
+        const btn = $('#lsignin', root); btn.disabled = true; btn.textContent = 'Signing in…';
+        try {
+          const entry = (await fetchFriendsPublic()).find((f) => normName(f.name) === normName(name));
+          let token = null;
+          if (entry) { try { token = await unlockToken(entry, pass); } catch { /* wrong password */ } }
+          if (!token) { toast('That name and password don’t match.'); return; }
+          settings = { token, name: entry.name, friend: true, owner: g.owner, repo: g.repo, branch: 'main' };
+          saveSettings(); closeModal(); toast(`Welcome aboard, ${entry.name} ☕`); await loadData();
+        } finally { btn.disabled = false; btn.textContent = 'Sign in'; }
+      };
+      $('#lsignin', root).addEventListener('click', friendSignIn);
+      $('#lpass', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') friendSignIn(); });
       $('#ssave', root).addEventListener('click', async () => {
+        const token = $('#stoken', root).value.trim();
+        if (!token) { toast('Paste a token first.'); return; }
         settings = {
-          token: $('#stoken', root).value.trim(),
+          token,
+          name: $('#sname', root).value.trim() || DEFAULT_NAME,
           owner: $('#sowner', root).value.trim(),
           repo: $('#srepo', root).value.trim(),
           branch: $('#sbranch', root).value.trim() || 'main',
         };
         saveSettings(); closeModal(); await loadData();
       });
-      $('#signout', root)?.addEventListener('click', async () => {
+    });
+  }
+
+  // Signed in: who you are, sign out, and (for the token owner) the friends list.
+  function showSignedIn() {
+    openModal(`
+      <h2>Signed in as ${esc(myName())}</h2>
+      <p class="sub">Places and ratings you add are labeled with your name.</p>
+      ${isAdmin() ? `
+        <h3 class="friends-title">Friends who can edit</h3>
+        <div id="friends" class="hint">Loading…</div>
+        <div class="form" style="margin-top:12px">
+          <div class="row2">
+            <div class="field"><label for="fname">Friend’s name</label><input type="text" id="fname" autocapitalize="off"></div>
+            <div class="field"><label for="fpass">Password</label><input type="text" id="fpass" autocomplete="off" value="${esc(makePassword())}"></div>
+          </div>
+          <p class="hint">Send them the site link, their name, and this password. Adding a name that’s already here gives them a new password.</p>
+          <div class="actions"><button class="btn small" id="fnew">New password</button><button class="btn primary" id="fadd">Add friend</button></div>
+        </div>` : ''}
+      <div class="actions" style="margin-top:18px">
+        <button class="btn danger" id="signout">Sign out</button>
+        <button class="btn" data-close>Close</button>
+      </div>
+    `, async (root) => {
+      $('#signout', root).addEventListener('click', async () => {
         settings = {}; saveSettings(); closeModal(); await loadData();
+      });
+      if (!isAdmin()) return;
+      let friends = [];
+      const draw = () => {
+        $('#friends', root).innerHTML = friends.length
+          ? friends.map((f, i) => `<div class="friend-row"><span>${esc(f.name)}</span><button class="btn small danger" data-rm="${i}">Remove</button></div>`).join('')
+          : 'No friends added yet.';
+        $$('[data-rm]', root).forEach((b) => b.addEventListener('click', async () => {
+          const f = friends[Number(b.dataset.rm)];
+          const next = friends.filter((x) => x !== f);
+          try { await saveFriends(next, `Remove friend ${f.name}`); friends = next; draw(); toast(`Removed ${f.name}`); }
+          catch (e) { toast(e.message, 6000); }
+        }));
+      };
+      try { friends = await fetchFriendsAdmin(); draw(); }
+      catch (e) { $('#friends', root).textContent = e.message; }
+      $('#fnew', root).addEventListener('click', () => { $('#fpass', root).value = makePassword(); });
+      $('#fadd', root).addEventListener('click', async () => {
+        const name = $('#fname', root).value.trim(), pass = $('#fpass', root).value.trim();
+        if (!name || !pass) { toast('Give your friend a name and a password.'); return; }
+        const entry = await lockToken(name, pass, settings.token);
+        const existed = friends.some((f) => normName(f.name) === normName(name));
+        const next = [...friends.filter((f) => normName(f.name) !== normName(name)), entry];
+        try {
+          await saveFriends(next, `${existed ? 'New password for' : 'Add friend'} ${name}`);
+          friends = next; draw();
+          $('#fname', root).value = ''; $('#fpass', root).value = makePassword();
+          toast(`${name} can sign in with “${pass}” (give it a minute to go live)`, 8000);
+        } catch (e) { toast(e.message, 6000); }
       });
     });
   }

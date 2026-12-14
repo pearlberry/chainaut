@@ -401,3 +401,8 @@ dialog h2 .god-pill { font-size: 13px; margin-left: 6px; }
 .tabs { scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .card .badge.god-badge { display: none; } /* the card already wears the god tier pill */
+
+.owner-login { margin-top: 14px; }
+.owner-login summary { cursor: pointer; }
+.friends-title { margin: 18px 0 6px; font-size: 16px; }
+.friend-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed rgba(59,42,30,.2); color: var(--ink, #3b2a1e); }
