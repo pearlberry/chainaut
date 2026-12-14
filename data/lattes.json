@@ -120,6 +120,37 @@
       "lng": -93.1874949,
       "mapsUrl": "https://www.google.com/maps/place/Mim's+Cafe/@44.9843552,-93.1900698,16z/data=!3m1!4b1!4m6!3m5!1s0x52b32c84c0ad25c9:0x3ad8766569972b01!8m2!3d44.9843514!4d-93.1874949!16s%2Fg%2F1tg9sb89?entry=ttu&g_ep=EgoyMDI2MTIwNy4wIKXMDSoASAFQAw%3D%3D",
       "wantNote": "reddit"
+    },
+    {
+      "id": "p_mxnofdzn4cdj",
+      "addedOn": "2026-12-14",
+      "visits": [
+        {
+          "id": "v_mxnogcq9gdav",
+          "date": "2026-12-14",
+          "drink": "chai",
+          "price": 6.5,
+          "milk": "Oat",
+          "temperature": "just_right",
+          "spice": "mild",
+          "sweetness": "med",
+          "flavor": 2,
+          "flair": {
+            "effect": "neutral",
+            "note": ""
+          },
+          "tags": [],
+          "seasonal": false,
+          "notes": "fine! not super memorable",
+          "godTier": false
+        }
+      ],
+      "name": "Evergreen Café",
+      "address": "4616 Nicollet Avenue, Minneapolis, Minnesota 55419",
+      "lat": 44.9194483,
+      "lng": -93.2782073,
+      "mapsUrl": "https://www.google.com/maps/place/Evergreen+Caf%C3%A9/@44.9388578,-93.2987637,14z/data=!4m10!1m2!2m1!1severgreen+cafe+minneapolis!3m6!1s0x87f627d7b94b1897:0x9780e1658f6905b9!8m2!3d44.9194483!4d-93.2782073!15sChpldmVyZ3JlZW4gY2FmZSBtaW5uZWFwb2xpc1ocIhpldmVyZ3JlZW4gY2FmZSBtaW5uZWFwb2xpc5IBBmJha2VyeZoBRENpOURRVWxSUVVOdlpFTm9kSGxqUmpsdlQydFJOR0V4T1hCbFJFb3lXa2hDZDJFeVZsWmlWWGhUWlZoU2QyRlhZeEFC4AEA-gEECAAQRg!16s%2Fg%2F11zypk2bcs?entry=ttu&g_ep=EgoyMDI2MTIwOS4wIKXMDSoASAFQAw%3D%3D",
+      "wantNote": ""
     }
   ]
 }
