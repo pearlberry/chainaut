@@ -428,4 +428,4 @@ dialog h2 .god-pill { font-size: 13px; margin-left: 6px; }
 .level-pill.too_cool { background: #e6f0f8; border-color: #c9def0; }
 .level-pill.just_right { background: #fbeedb; border-color: #f0d6b0; }
 .level-pill.too_hot { background: #fbe4df; border-color: #f2c9c0; }
-@media (max-width: 480px) { .level-pill { padding: 3px 5px; } .level-pill.temperature svg { width: 19px; height: 9px; } }
+@media (max-width: 480px) { .levels { margin-left: 0; } .level-pill { padding: 3px 5px; } .level-pill.temperature svg { width: 19px; height: 9px; } }
