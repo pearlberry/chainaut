@@ -184,6 +184,39 @@
       "lng": -93.2324979,
       "mapsUrl": "https://www.google.com/maps/place/Northern+Coffeeworks/@44.947196,-93.1889152,15z/data=!4m6!3m5!1s0x52b32d66f9f6341d:0xac6626481ca320cb!8m2!3d44.9265259!4d-93.2324979!16s%2Fg%2F11g8wj1s41?entry=ttu&g_ep=EgoyMDI2MTIxMy4wIKXMDSoASAFQAw%3D%3D",
       "wantNote": ""
+    },
+    {
+      "id": "p_mxqems5n5g4s",
+      "addedOn": "2026-12-16",
+      "addedBy": "lauren",
+      "visits": [
+        {
+          "id": "v_mxqeuq3moqvm",
+          "addedBy": "lauren",
+          "date": "2026-12-16",
+          "drink": "chai",
+          "price": 6.5,
+          "milk": "",
+          "temperature": "just_right",
+          "spice": "mild",
+          "sweetness": "high",
+          "flavor": 2,
+          "flair": {
+            "effect": "neutral",
+            "note": "maple cinnamon foam"
+          },
+          "tags": [],
+          "seasonal": false,
+          "notes": "i maybe got a little too brave here and ordered this with maple cinnamon foam on a 10oz chai. it was very sweet. delicious!!! but SO SWEET. the foam is seasonal",
+          "godTier": false
+        }
+      ],
+      "name": "Hot Hands Pie & Biscuit",
+      "address": "272 Snelling Avenue South, Saint Paul, Minnesota 55105",
+      "lat": 44.9333897,
+      "lng": -93.1667433,
+      "mapsUrl": "https://www.google.com/maps/place/Hot+Hands+Pie+%26+Biscuit/@44.9333935,-93.1693182,17z/data=!3m1!4b1!4m6!3m5!1s0x87f62bfe900033d7:0xe4c66b02bb0342d8!8m2!3d44.9333897!4d-93.1667433!16s%2Fg%2F11h_jwgmhr?entry=ttu&g_ep=EgoyMDI2MTIxMy4wIKXMDSoASAFQAw%3D%3D",
+      "wantNote": ""
     }
   ]
 }
