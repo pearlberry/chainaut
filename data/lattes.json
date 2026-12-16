@@ -151,6 +151,39 @@
       "lng": -93.2782073,
       "mapsUrl": "https://www.google.com/maps/place/Evergreen+Caf%C3%A9/@44.9388578,-93.2987637,14z/data=!4m10!1m2!2m1!1severgreen+cafe+minneapolis!3m6!1s0x87f627d7b94b1897:0x9780e1658f6905b9!8m2!3d44.9194483!4d-93.2782073!15sChpldmVyZ3JlZW4gY2FmZSBtaW5uZWFwb2xpc1ocIhpldmVyZ3JlZW4gY2FmZSBtaW5uZWFwb2xpc5IBBmJha2VyeZoBRENpOURRVWxSUVVOdlpFTm9kSGxqUmpsdlQydFJOR0V4T1hCbFJFb3lXa2hDZDJFeVZsWmlWWGhUWlZoU2QyRlhZeEFC4AEA-gEECAAQRg!16s%2Fg%2F11zypk2bcs?entry=ttu&g_ep=EgoyMDI2MTIwOS4wIKXMDSoASAFQAw%3D%3D",
       "wantNote": ""
+    },
+    {
+      "id": "p_mxqejeryg7nc",
+      "addedOn": "2026-12-16",
+      "addedBy": "lauren",
+      "visits": [
+        {
+          "id": "v_mxqekzzuq2ul",
+          "addedBy": "lauren",
+          "date": "2026-12-16",
+          "drink": "chai latte",
+          "price": 6.5,
+          "milk": "Oat",
+          "temperature": "just_right",
+          "spice": "medium",
+          "sweetness": "low",
+          "flavor": 3,
+          "flair": {
+            "effect": "neutral",
+            "note": ""
+          },
+          "tags": [],
+          "seasonal": false,
+          "notes": "solid chai! not overly sweet at all, the spices really come through but aren't overwhelming",
+          "godTier": false
+        }
+      ],
+      "name": "Northern Coffeeworks",
+      "address": "4208 28th Avenue South, Minneapolis, Minnesota 55406",
+      "lat": 44.9265259,
+      "lng": -93.2324979,
+      "mapsUrl": "https://www.google.com/maps/place/Northern+Coffeeworks/@44.947196,-93.1889152,15z/data=!4m6!3m5!1s0x52b32d66f9f6341d:0xac6626481ca320cb!8m2!3d44.9265259!4d-93.2324979!16s%2Fg%2F11g8wj1s41?entry=ttu&g_ep=EgoyMDI2MTIxMy4wIKXMDSoASAFQAw%3D%3D",
+      "wantNote": ""
     }
   ]
 }
